@@ -48,7 +48,7 @@ flowchart LR
 | `AlbumYear` | The one rule for which release years are believed (1000-3000), used by the PC app, the sync client and the web server. |
 | `Matcher` | Splits a typed line into text and year, merges Spotify and Tidal results, scores them. |
 | `AlbumLink` | Finds a Spotify or Tidal album link in pasted text; only the ID is used, with the official API; the pasted address is never opened. |
-| `AlbumEdit` | Save and Undo, the same in both apps. Each reads, checks and writes in one `BacklogStore.Modify` transaction. A changed link writes artist, album, year, cover and both IDs as one record, or none of it; other fields change one by one. Save refuses a link another album has. Undo never overwrites newer data and never takes another album's link. |
+| `AlbumEdit` | Save and Undo, the same in both apps. Each reads, checks and writes in one `BacklogStore.Modify` transaction. A chosen result writes artist, album, year, cover and both IDs as one record; removing the link writes only cover and IDs; edits by hand go field by field. Save refuses a link another album has. Undo never overwrites newer data and never takes another album's link. |
 | `ICatalog`, `Catalogs`, `CatalogSearch` | One catalog per service, listed in one place, with a lookup by ID for a pasted link; the search flow both apps run: every configured catalog at once, errors as readable messages, the year retry. |
 | `SpotifyCatalog`, `TidalCatalog` | Album search with the Client Credentials flow; tokens cached per ID and secret. |
 | `CloudSync` | Firestore REST: uploads dirty rows, downloads rows newer than the last server time, shared settings. |
