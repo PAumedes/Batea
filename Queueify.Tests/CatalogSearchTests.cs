@@ -337,6 +337,16 @@ public class CatalogSearchTests
     }
 
     [Fact]
+    public async Task A_search_that_only_failed_can_be_asked_again()
+    {
+        var down = Failing(MusicService.Spotify, new CatalogException("down"));
+
+        Assert.True((await Run("signos", down))!.Failed);
+        Assert.False((await Run("signos", down, new Fake(MusicService.Tidal, Match(MusicService.Tidal, "td", "Signos"))))!.Failed);
+        Assert.False((await Run("signos", new Fake(MusicService.Spotify)))!.Failed);   // nothing found is an answer
+    }
+
+    [Fact]
     public void The_line_under_the_search_box_follows_what_was_found()
     {
         var row = Matcher.Combine([Match(MusicService.Spotify, "a", "Signos")], "signos");

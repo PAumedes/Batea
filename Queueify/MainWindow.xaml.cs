@@ -330,7 +330,8 @@ public sealed partial class MainWindow : Window
         var (results, errors, confident, fromLink) = outcome;
 
         SearchProgress.Visibility = Visibility.Collapsed;
-        _resultsQuery = raw;
+        // Left unanswered when the search failed, so that Enter asks again.
+        _resultsQuery = outcome.Failed ? null : raw;
         foreach (var r in results) r.QueueState = QueueStateOf(r);
         ShowResults(results);
 

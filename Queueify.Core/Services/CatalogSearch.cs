@@ -4,7 +4,11 @@ namespace Queueify.Services;
 
 /// <summary>The merged rows, what went wrong per service, and whether the best row is a confident match.</summary>
 /// <param name="FromLink">What was typed is a link, so it is never offered or searched as text.</param>
-public sealed record CatalogSearchResult(List<AlbumResult> Results, List<string> Errors, bool Confident, bool FromLink = false);
+public sealed record CatalogSearchResult(List<AlbumResult> Results, List<string> Errors, bool Confident, bool FromLink = false)
+{
+    /// <summary>Errors and nothing to show: the same text is worth asking again.</summary>
+    public bool Failed => Results.Count == 0 && Errors.Count > 0;
+}
 
 /// <summary>The Add box's search, the same in both apps.</summary>
 public static class CatalogSearch
