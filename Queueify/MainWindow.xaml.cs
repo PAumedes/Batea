@@ -31,8 +31,7 @@ public sealed partial class MainWindow : Window
     private BacklogStore _store;
     private List<BacklogItem> _all;
     private readonly UiState _ui;
-    private readonly SpotifyCatalog _spotify;
-    private readonly TidalCatalog _tidal;
+    private readonly IReadOnlyList<ICatalog> _catalogs;
     private readonly CloudSync _cloud;
     private readonly ServerSync _web = new(ServerSync.CreateClient());
     private readonly Updater _updater = new(Http, UpdateSource.For(Environment.GetEnvironmentVariable("QUEUEIFY_UPDATE_SERVER")));
@@ -74,8 +73,7 @@ public sealed partial class MainWindow : Window
         _settings = AppData.LoadSettings();
         _store = new BacklogStore(AppData.DatabasePath);
         _all = _store.LoadAll();
-        _spotify = new SpotifyCatalog(Http, () => _settings);
-        _tidal = new TidalCatalog(Http, () => _settings);
+        _catalogs = Catalogs.All(Http, () => _settings);
         _cloud = new CloudSync(Http);
         ApplyPreferredService();
 
@@ -318,7 +316,6 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        var text = Matcher.SearchText(raw);
         _searchCts?.Cancel();
         var cts = _searchCts = new CancellationTokenSource();
 
@@ -328,41 +325,13 @@ public sealed partial class MainWindow : Window
         SearchStatus.Text = Loc.T("search.searching");
         AddWithoutLink.Visibility = Visibility.Collapsed;
 
-        var errors = new List<string>();
-        var found = new List<AlbumMatch>();
-        async Task SearchBothAsync(string q)
-        {
-            var spotifyTask = _settings.SpotifyConfigured ? Safe(_spotify.SearchAsync(q, cts.Token), cts.Token) : null;
-            var tidalTask = _settings.TidalConfigured ? Safe(_tidal.SearchAsync(q, cts.Token), cts.Token) : null;
-            foreach (var (service, task) in new[] { ("Spotify", spotifyTask), ("Tidal", tidalTask) })
-            {
-                if (task == null) continue;
-                var (matches, error) = await task;
-                if (error != null && !errors.Contains($"{service}: {error}")) errors.Add($"{service}: {error}");
-                found.AddRange((matches ?? []).Where(m => !found.Any(f => f.Service == m.Service && f.Id == m.Id)));
-            }
-        }
-
-        await SearchBothAsync(text);
-        if (cts.IsCancellationRequested) return;
-        var results = Combine();
-
-        // "Prince 1999": the first search left the year out; the number may be the title, so try with it.
-        if (Matcher.ShouldRetryWithYear(raw, results))
-        {
-            await SearchBothAsync(raw);
-            if (cts.IsCancellationRequested) return;
-            results = Combine();
-        }
-
-        List<AlbumResult> Combine() => Matcher.Combine(
-            found.OrderBy(m => m.Service), raw); // equal scores: Spotify's first
+        if (await CatalogSearch.RunAsync(_catalogs, raw, cts.Token) is not { } outcome) return;
+        var (results, errors, confident) = outcome;
 
         SearchProgress.Visibility = Visibility.Collapsed;
         _resultsQuery = raw;
         foreach (var r in results) r.QueueState = QueueStateOf(r);
         ShowResults(results);
-        bool confident = results.Count > 0 && results[0].Score >= Matcher.ConfidentScore;
 
         ResultsList.SelectedIndex = confident ? 0 : -1;
         SearchStatus.Text = string.Join("\n", new[]
@@ -373,16 +342,6 @@ public sealed partial class MainWindow : Window
         }.Concat(errors));
 
         if (!confident) ShowAddWithoutLink(raw);
-    }
-
-    private static async Task<(List<AlbumMatch>? Matches, string? Error)> Safe(Task<List<AlbumMatch>> search, CancellationToken ct)
-    {
-        try { return (await search, null); }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested) { return (null, null); } // replaced by a newer search
-        catch (OperationCanceledException) { return (null, Loc.T("search.timeout")); }
-        catch (CatalogException ex) { return (null, ex.Message); }
-        catch (HttpRequestException ex) { return (null, Loc.F("search.network", ex.Message)); }
-        catch (Exception ex) { return (null, Loc.F("search.unexpected", ex.Message)); }
     }
 
     private void ShowResults(List<AlbumResult> results)
