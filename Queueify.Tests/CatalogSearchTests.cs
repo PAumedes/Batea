@@ -187,6 +187,134 @@ public class CatalogSearchTests
         Assert.Equal(["Alpha", "Omega"], outcome!.Results.Select(r => r.Title));
     }
 
+    private const string SpotifyId = "4aawyAB9vmqN3uQ7FjRGTy";
+    private const string SpotifyLink = "https://open.spotify.com/album/" + SpotifyId + "?si=x";
+
+    private static AlbumMatch Covered(MusicService service, string id, string title, string artist = "Soda Stereo") =>
+        new() { Service = service, Id = id, Title = title, Artists = [artist], Year = 1986, CoverUrl = "https://covers/" + id };
+
+    private static Fake Knowing(MusicService service, AlbumMatch? byId, params AlbumMatch[] search) =>
+        new(service, search) { ById = _ => Task.FromResult(byId) };
+
+    private static Task<CatalogSearchResult?> Paste(string text, params ICatalog[] catalogs) =>
+        CatalogSearch.RunAsync(catalogs,
+            new AppSettings { SpotifyClientId = "i", SpotifyClientSecret = "s", TidalClientId = "i", TidalClientSecret = "s" },
+            text, TestContext.Current.CancellationToken);
+
+    [Fact]
+    public async Task A_pasted_link_finds_that_album_and_the_same_one_on_the_other_service()
+    {
+        // The pasted album is on Tidal, so the cover must not be Spotify's.
+        var spotify = Knowing(MusicService.Spotify, null,
+            Covered(MusicService.Spotify, "sp0", "Signos en vivo", "Somebody"), Covered(MusicService.Spotify, "sp1", "Signos"));
+        var tidal = Knowing(MusicService.Tidal, Covered(MusicService.Tidal, "77", "Signos (Remastered 2007)"),
+            Covered(MusicService.Tidal, "88", "Signos"));
+
+        var outcome = (await Paste("escuchá https://tidal.com/album/77/u", spotify, tidal))!;
+
+        Assert.Equal(["77"], tidal.AskedIds);
+        Assert.Empty(spotify.AskedIds);
+        Assert.Equal(["Soda Stereo Signos"], spotify.Asked);
+        Assert.Equal(["Soda Stereo Signos"], tidal.Asked);
+        var row = outcome.Results[0];
+        Assert.Equal(("77", "sp1", "https://covers/77"), (row.Tidal!.Id, row.Spotify!.Id, row.CoverUrl));
+        Assert.Equal(2, outcome.Results.Count);
+        Assert.True(outcome.Confident);
+        Assert.True(outcome.FromLink);
+        Assert.Empty(outcome.Errors);
+    }
+
+    [Fact]
+    public async Task A_number_in_a_pasted_albums_title_is_searched_with_it()
+    {
+        var spotify = Knowing(MusicService.Spotify, Covered(MusicService.Spotify, SpotifyId, "1989", "Taylor Swift"));
+
+        await Paste(SpotifyLink, spotify);
+
+        Assert.Equal(["Taylor Swift 1989"], spotify.Asked);
+    }
+
+    [Fact]
+    public async Task The_pasted_album_shows_even_when_the_search_after_it_fails()
+    {
+        var spotify = Knowing(MusicService.Spotify, Covered(MusicService.Spotify, SpotifyId, "Signos"));
+
+        var outcome = (await Paste(SpotifyLink, spotify, Failing(MusicService.Tidal, new CatalogException("down"))))!;
+
+        Assert.Equal(SpotifyId, Assert.Single(outcome.Results).Spotify!.Id);
+        Assert.True(outcome.Confident);
+        Assert.Equal(["Tidal: down"], outcome.Errors);
+    }
+
+    [Theory]
+    [InlineData(SpotifyLink, "link.not_found")]
+    [InlineData("https://open.spotify.com/track/" + SpotifyId, "link.not_album")]
+    [InlineData("https://spotify.link/abc", "link.short")]
+    public async Task A_link_that_leads_to_no_album_says_why_and_is_never_searched(string text, string key)
+    {
+        var spotify = Knowing(MusicService.Spotify, null);
+        var tidal = Knowing(MusicService.Tidal, null);
+
+        var outcome = (await Paste(text, spotify, tidal))!;
+
+        Assert.Equal([Loc.F(key, "Spotify")], outcome.Errors);
+        Assert.Empty(outcome.Results);
+        Assert.False(outcome.Confident);
+        Assert.True(outcome.FromLink);
+        Assert.Empty(spotify.Asked.Concat(tidal.Asked));
+    }
+
+    [Fact]
+    public async Task A_link_to_a_service_without_keys_asks_nobody()
+    {
+        var spotify = new Fake(MusicService.Spotify) { Configured = false };
+        var tidal = new Fake(MusicService.Tidal);
+
+        var outcome = (await Run(SpotifyLink, spotify, tidal))!;
+
+        Assert.Equal([Loc.F("link.no_keys", "Spotify")], outcome.Errors);
+        Assert.Empty(spotify.AskedIds);
+        Assert.Empty(spotify.Asked.Concat(tidal.Asked));
+    }
+
+    [Fact]
+    public async Task A_failed_request_for_the_album_is_reported_and_nothing_else_is_asked()
+    {
+        var spotify = new Fake(MusicService.Spotify) { ById = _ => Task.FromException<AlbumMatch?>(new CatalogException("busy")) };
+
+        var outcome = (await Paste(SpotifyLink, spotify))!;
+
+        Assert.Equal(["Spotify: busy"], outcome.Errors);
+        Assert.Empty(outcome.Results);
+        Assert.Empty(spotify.Asked);
+    }
+
+    [Fact]
+    public async Task A_search_cancelled_while_reading_the_link_returns_nothing()
+    {
+        using var cts = new CancellationTokenSource();
+        var spotify = new Fake(MusicService.Spotify)
+        {
+            ById = _ => { cts.Cancel(); return Task.FromCanceled<AlbumMatch?>(cts.Token); },
+        };
+
+        Assert.Null(await CatalogSearch.RunAsync([spotify],
+            new AppSettings { SpotifyClientId = "i", SpotifyClientSecret = "s" }, SpotifyLink, cts.Token));
+    }
+
+    [Fact]
+    public void The_line_under_the_search_box_follows_what_was_found()
+    {
+        var row = Matcher.Combine([Match(MusicService.Spotify, "a", "Signos")], "signos");
+
+        Assert.Equal(Loc.T("search.none"), CatalogSearch.Status([], false, fromLink: false));
+        Assert.Equal("", CatalogSearch.Status([], false, fromLink: true));   // the error says it all
+        Assert.Equal(Loc.T("search.press_enter"), CatalogSearch.Status(row, true, false));
+        Assert.Equal(Loc.T("search.no_close"), CatalogSearch.Status(row, false, false));
+        row[0].QueueState = "saved";
+        Assert.Equal(Loc.T("search.already"), CatalogSearch.Status(row, true, true));
+    }
+
     [Fact]
     public void The_apps_catalogs_are_spotify_then_tidal_and_follow_the_keys()
     {

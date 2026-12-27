@@ -35,10 +35,11 @@ public static class QueueView
 
     /// <summary>
     /// What "Add without a link" saves from the typed line: "Artist - Album 1999" is split, anything
-    /// else is kept whole as the album. Null when nothing was typed.
+    /// else is kept whole as the album. Null when nothing was typed, or a link: that is not a name.
     /// </summary>
     public static TypedAlbum? ParseTyped(string typed)
     {
+        if (AlbumLink.Parse(typed) != null) return null;
         var (text, year) = Matcher.ExtractYear(typed.Trim());
         if (text.Length == 0) return null;
         var parts = text.Split([" - ", " – ", " — "], 2, StringSplitOptions.TrimEntries);

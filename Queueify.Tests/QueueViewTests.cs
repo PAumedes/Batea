@@ -101,6 +101,12 @@ public class QueueViewTests
     [InlineData("   ")]
     public void ParseTyped_NothingTyped_IsNull(string typed) => Assert.Null(QueueView.ParseTyped(typed));
 
+    [Theory]
+    [InlineData("https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy")]
+    [InlineData("mirá https://tidal.com/browse/track/123")]
+    [InlineData("https://spotify.link/abc")]
+    public void ParseTyped_ALinkIsNeverSavedAsText(string typed) => Assert.Null(QueueView.ParseTyped(typed));
+
     [Fact]
     public void FindSaved_RecognisesAnAlbumByLinkOrByName()
     {

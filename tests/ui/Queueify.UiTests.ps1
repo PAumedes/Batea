@@ -164,6 +164,11 @@ $unnamed = All | Where-Object {
 }
 Check (@($unnamed).Count -eq 0) "all visible buttons have names ($(@($unnamed).Count) unnamed: $((@($unnamed) | ForEach-Object { $_.Current.AutomationId }) -join ', '))"
 
+# ── A pasted album link (no API keys yet: nothing is asked) ──
+SetText (Find 'Find an album' 'Edit') 'https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy'
+Check ($null -ne (Wait-Find "*That's a Spotify link*" 'Text')) 'a pasted link says which keys it needs'
+Check ($null -eq (Find 'Add *without a link' 'Hyperlink')) 'a link is never offered as an album typed by hand'
+
 # ── Add an album (no API keys yet: add without a link) ──
 SetText (Find 'Find an album' 'Edit') 'Charly Garcia - Clics Modernos 1983'
 Start-Sleep 2

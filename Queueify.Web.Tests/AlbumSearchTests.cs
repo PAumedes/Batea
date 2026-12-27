@@ -17,6 +17,30 @@ public class AlbumSearchTests
         Service = s, Id = id, Title = title, Artists = [artist], Year = year,
     };
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task APastedLinkWithoutItsKeys_SaysSo_AndOffersNoTextAlbum(bool otherKeys)
+    {
+        var catalogs = new FakeCatalogs();
+
+        var outcome = (await new AlbumSearch(catalogs).RunAsync("https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy",
+            "link-" + otherKeys, Keys(spotify: false, tidal: otherKeys), default))!;
+
+        Assert.Equal([Loc.F("link.no_keys", "Spotify")], outcome.Errors);
+        Assert.False(outcome.OfferWithoutLink);
+        Assert.Equal(!otherKeys, outcome.NeedsKeys);   // the page keeps pointing at Settings
+        Assert.Empty(catalogs.Asked);
+    }
+
+    [Fact]
+    public async Task TypedText_StillOffersAddingWithoutALink()
+    {
+        var outcome = (await new AlbumSearch(new FakeCatalogs()).RunAsync("unknown", "offer", Keys(), default))!;
+
+        Assert.True(outcome.OfferWithoutLink);
+    }
+
     [Fact]
     public async Task TheSameAlbumOnBothServices_IsOneRow_WithBothLinks()
     {

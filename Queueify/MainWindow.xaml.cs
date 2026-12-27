@@ -307,7 +307,8 @@ public sealed partial class MainWindow : Window
         if (raw.Length == 0) return;
         if (raw == _resultsQuery && SearchProgress.Visibility != Visibility.Visible) return;
 
-        if (!_settings.AnyCatalogConfigured)
+        // A link gets its own answer, which says whose keys it needs.
+        if (!_settings.AnyCatalogConfigured && AlbumLink.Parse(raw) == null)
         {
             _resultsQuery = raw;
             ShowResults([]);
@@ -326,7 +327,7 @@ public sealed partial class MainWindow : Window
         AddWithoutLink.Visibility = Visibility.Collapsed;
 
         if (await CatalogSearch.RunAsync(_catalogs, _settings, raw, cts.Token) is not { } outcome) return;
-        var (results, errors, confident) = outcome;
+        var (results, errors, confident, fromLink) = outcome;
 
         SearchProgress.Visibility = Visibility.Collapsed;
         _resultsQuery = raw;
@@ -334,14 +335,9 @@ public sealed partial class MainWindow : Window
         ShowResults(results);
 
         ResultsList.SelectedIndex = confident ? 0 : -1;
-        SearchStatus.Text = string.Join("\n", new[]
-        {
-            results.Count == 0 ? Loc.T("search.none")
-                : confident ? (results[0].CanAdd ? Loc.T("search.press_enter") : Loc.T("search.already"))
-                : Loc.T("search.no_close"),
-        }.Concat(errors));
+        SearchStatus.Text = string.Join("\n", errors.Prepend(CatalogSearch.Status(results, confident, fromLink)).Where(line => line.Length > 0));
 
-        if (!confident) ShowAddWithoutLink(raw);
+        if (!confident && !fromLink) ShowAddWithoutLink(raw);
     }
 
     private void ShowResults(List<AlbumResult> results)

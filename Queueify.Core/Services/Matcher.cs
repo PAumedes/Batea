@@ -50,16 +50,22 @@ public static partial class Matcher
     /// Scores the services' results against what was typed and merges the same album from Spotify
     /// and Tidal into one row, best match first. A number like 1989 is read both ways, as a release
     /// year and as part of the title ("Taylor Swift 1989", "Prince 1999"), and the better reading wins.
+    /// The album of a <paramref name="pasted"/> link is the first row whatever it scores, with that very
+    /// id and cover: only the other service's version joins it.
     /// </summary>
-    public static List<AlbumResult> Combine(IEnumerable<AlbumMatch> matches, string raw)
+    public static List<AlbumResult> Combine(IEnumerable<AlbumMatch> matches, string raw, AlbumMatch? pasted = null)
     {
         var (text, year) = ExtractYear(raw);
         var all = matches.ToList();
         foreach (var m in all)
             m.Score = year == null ? ScoreQuery(text, null, m) : Math.Max(ScoreQuery(text, year, m), ScoreQuery(raw, null, m));
 
+        var ordered = all.OrderByDescending(m => m.Score);
+        // First in, at the top score: the stable sorts keep it first.
+        if (pasted != null) pasted.Score = 1;
+
         var results = new List<AlbumResult>();
-        foreach (var m in all.OrderByDescending(m => m.Score))
+        foreach (var m in pasted == null ? ordered : ordered.Prepend(pasted))
         {
             // A title with no letters or digits ("???") normalizes to nothing: keep what was typed, or every such album would merge.
             var titleKey = Key(m.Title) is { Length: > 0 } t ? t : m.Title.Trim().ToLowerInvariant();
@@ -67,7 +73,7 @@ public static partial class Matcher
             var existing = results.FirstOrDefault(r => r.TitleKey == titleKey &&
                 (r.ArtistKey == artistKey || r.ArtistKey.Length == 0 || artistKey.Length == 0));
             if (existing != null) existing.Absorb(m);
-            else results.Add(new AlbumResult(m, titleKey, artistKey));
+            else results.Add(new AlbumResult(m, titleKey, artistKey) { Pasted = m == pasted ? m : null });
         }
         return results.OrderByDescending(r => r.Score).Take(12).ToList();
     }
