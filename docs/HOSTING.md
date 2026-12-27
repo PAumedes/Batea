@@ -96,34 +96,42 @@ docker run -d --name batea --restart unless-stopped -p 127.0.0.1:8080:8080 -v ba
 The image runs as a non-root user, keeps everything in the `/data` volume, includes tesseract with Spanish and
 English, and has a `HEALTHCHECK` on `/healthz`. Put a reverse proxy (Caddy, nginx, Traefik) in front for TLS
 and set `KnownProxies` to the address the proxy connects from (check the container network; `172.17.0.1` is the
-usual bridge gateway when the proxy runs on the host).
+usual bridge gateway when the proxy runs on the host). (The Dockerfile has not been built in the repository's CI; build it once before relying on it.)
 
-**Back up** with the container stopped, from the folder where the archive should go:
-
-```sh
-docker run --rm -v batea-data:/data -v "$PWD":/b busybox tar czf /b/batea.tgz /data
-```
-
-On a server upgraded from Queueify, write your old volume name (`queueify-data` in the earlier guide) instead of
-`batea-data`. (The Dockerfile has not been built in the repository's CI; build it once before relying on it.)
-
-**Restore** from `batea.tgz`, which must be in the current folder. It replaces everything in the volume, so first
-save the current data with the backup command above under another archive name. Then:
-
-1. Stop the container: `docker stop batea`.
-2. Test the archive, then replace the volume's contents with it. If the archive cannot be read, nothing is deleted:
+**Volume name.** The commands below use the container `batea` and the volume `batea-data`. Use your own names. This
+command shows the volume of your container (on a server upgraded from Queueify it is usually `queueify-data`):
 
 ```sh
-docker run --rm -v batea-data:/data -v "$PWD":/b busybox sh -c 'tar tzf /b/batea.tgz >/dev/null && rm -rf /data/* && tar xzf /b/batea.tgz -C /'
+docker inspect -f '{{range .Mounts}}{{.Name}}{{end}}' batea
 ```
 
-3. Start the container again: `docker start batea`.
+**Back up.** Run these in the folder where you want the archive. They work in Linux shells and in PowerShell.
 
-Use your own volume and container names in these commands too. The server keeps no hidden files in the data folder
-(its names are plain: the user folders, `keys`, `tessdata`, `identity.db` and `owner-exists`), so `/data/*` covers
-all of it.
+```sh
+docker stop batea
+docker run --rm -v batea-data:/data -v "${PWD}:/b" busybox sh -c 'test -d /data/keys && tar czf /b/batea.tgz /data && echo Backup complete || echo Backup failed'
+docker start batea
+```
 
-Without Docker: stop the service, put the saved data folder back in place of the current one, and start the service.
+**Restore** `batea.tgz`. It must be in the current folder. A restore deletes all the data in the volume.
+
+1. Stop the container: `docker stop batea`
+
+2. Save the current data as `before-restore.tgz` (on a new server, skip this step):
+
+   ```sh
+   docker run --rm -v batea-data:/data -v "${PWD}:/b" busybox sh -c 'test -d /data/keys && tar czf /b/before-restore.tgz /data && echo Backup complete || echo Backup failed'
+   ```
+
+3. Restore. If the archive is damaged or is not a server backup, nothing is deleted:
+
+   ```sh
+   docker run --rm -v batea-data:/data -v "${PWD}:/b" busybox sh -c 'tar tzf /b/batea.tgz >/tmp/list && grep -q ^data/keys/ /tmp/list && find /data -mindepth 1 -maxdepth 1 -exec rm -rf {} + && tar xzf /b/batea.tgz -C / && echo Restore complete'
+   ```
+
+4. Only if you see `Restore complete`, start the container: `docker start batea`. If you do not, leave it stopped, fix the problem (for example, a full disk) and do step 3 again.
+
+Without Docker: stop the service, rename the current data folder (keep it until the server works), put the saved folder in its place, make sure the service user owns it, and start the service.
 
 Always build with `--pull`, also when you rebuild: otherwise Docker can reuse a cached .NET base image that lacks
 security fixes. To update, run these, then your own `docker run` command again, with the same `-v`. On a server

@@ -80,7 +80,7 @@ The app updates itself from the latest release ([ADR-0009](adr/0009-update-from-
 and its SHA-256 digest. Never rename the asset or publish it elsewhere; pre-releases are never offered.
 
 Copies of 1.5.2 and 1.5.3 still ask `https://api.github.com/repos/PAumedes/Queueify/releases/latest`. GitHub
-redirects that address to the `PAumedes/Batea` repository once it is renamed, and those versions accept both the
+redirects that address to the `PAumedes/Batea` repository, and those versions accept both the
 `Queueify-` and the `Batea-` asset, from either repository. Copies of 1.5.1 and older accept only the `Queueify-`
 asset and cannot follow: they have to download the new exe by hand.
 
