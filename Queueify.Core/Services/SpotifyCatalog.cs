@@ -10,12 +10,15 @@ namespace Queueify.Services;
 /// Spotify Web API album search using the Client Credentials flow (no user login needed).
 /// Development Mode caps search at 10 results, which is plenty for "artist + album".
 /// </summary>
-public sealed class SpotifyCatalog(HttpClient http, Func<AppSettings> settings)
+public sealed class SpotifyCatalog(HttpClient http, Func<AppSettings> settings) : ICatalog
 {
     private string? _token;
     /// <summary>The keys the cached token was issued for: a changed ID or secret needs a new token.</summary>
     private string? _tokenKeys;
     private DateTime _tokenExpires;
+
+    public MusicService Service => MusicService.Spotify;
+    public bool Configured => settings().SpotifyConfigured;
 
     public async Task<List<AlbumMatch>> SearchAsync(string q, CancellationToken ct)
     {

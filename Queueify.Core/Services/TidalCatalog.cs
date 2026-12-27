@@ -10,7 +10,7 @@ namespace Queueify.Services;
 /// Tidal Open API v2 (JSON:API) album search using the Client Credentials flow.
 /// Search returns album IDs only, so a second request fetches titles, artists and cover art.
 /// </summary>
-public sealed class TidalCatalog(HttpClient http, Func<AppSettings> settings)
+public sealed class TidalCatalog(HttpClient http, Func<AppSettings> settings) : ICatalog
 {
     private const string Api = "https://openapi.tidal.com/v2";
 
@@ -18,6 +18,9 @@ public sealed class TidalCatalog(HttpClient http, Func<AppSettings> settings)
     /// <summary>The keys the cached token was issued for: a changed ID or secret needs a new token.</summary>
     private string? _tokenKeys;
     private DateTime _tokenExpires;
+
+    public MusicService Service => MusicService.Tidal;
+    public bool Configured => settings().TidalConfigured;
 
     public async Task<List<AlbumMatch>> SearchAsync(string q, CancellationToken ct)
     {
