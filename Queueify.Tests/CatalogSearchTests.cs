@@ -246,6 +246,20 @@ public class CatalogSearchTests
         Assert.Equal(["Tidal: down"], outcome.Errors);
     }
 
+    [Fact]
+    public async Task A_pasted_album_without_artists_takes_in_nobody_elses_album_of_that_name()
+    {
+        var pasted = new AlbumMatch { Service = MusicService.Spotify, Id = SpotifyId, Title = "Signos", Artists = [] };
+        var spotify = Knowing(MusicService.Spotify, pasted, pasted);
+        var tidal = Knowing(MusicService.Tidal, null, Covered(MusicService.Tidal, "td1", "Signos", "Somebody Else"));
+
+        var outcome = (await Paste(SpotifyLink, spotify, tidal))!;
+
+        Assert.Equal(2, outcome.Results.Count);
+        Assert.Null(outcome.Results[0].Tidal);
+        Assert.Equal(SpotifyId, outcome.Results[0].Spotify!.Id);
+    }
+
     [Theory]
     [InlineData(SpotifyLink, "link.not_found")]
     [InlineData("https://open.spotify.com/track/" + SpotifyId, "link.not_album")]

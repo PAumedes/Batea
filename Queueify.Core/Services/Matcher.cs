@@ -71,7 +71,9 @@ public static partial class Matcher
             var titleKey = Key(m.Title) is { Length: > 0 } t ? t : m.Title.Trim().ToLowerInvariant();
             var artistKey = m.Artists.Count > 0 ? Normalize(m.Artists[0]) : "";
             var existing = results.FirstOrDefault(r => r.TitleKey == titleKey &&
-                (r.ArtistKey == artistKey || r.ArtistKey.Length == 0 || artistKey.Length == 0));
+                (r.ArtistKey == artistKey || artistKey.Length == 0
+                    // A pasted album that names no artist can't tell whose album of that title this is.
+                    || (r.ArtistKey.Length == 0 && r.Pasted == null)));
             if (existing != null) existing.Absorb(m);
             else results.Add(new AlbumResult(m, titleKey, artistKey) { Pasted = m == pasted ? m : null });
         }
