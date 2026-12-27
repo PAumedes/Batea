@@ -104,7 +104,8 @@ public static class AlbumEdit
 
     /// <summary>
     /// Takes a save back, field by field: one that was changed again since (here or by a sync) keeps the newer
-    /// value, and a deleted album stays deleted.
+    /// value, and a deleted album stays deleted. The old link is not put back when another album has taken it
+    /// meanwhile, as two rows would hold the same one.
     /// </summary>
     public static void Undo(BacklogStore store, AlbumEditResult saved)
     {
@@ -122,8 +123,10 @@ public static class AlbumEdit
         Take(before.Album, after.Album, item.Album, v => item.Album = v);
         Take(before.Year, after.Year, item.Year, v => item.Year = v);
         Take(before.Source, after.Source, item.Source, v => item.Source = v);
-        Take(AlbumFields.Of(before).Links, AlbumFields.Of(after).Links, AlbumFields.Of(item).Links,
-            v => (item.CoverUrl, item.SpotifyId, item.TidalId) = (v.CoverUrl, v.SpotifyId, v.TidalId));
+        if (!store.LoadAll().Any(other => other.Uid != item.Uid
+                && ((before.HasSpotify && other.SpotifyId == before.SpotifyId) || (before.HasTidal && other.TidalId == before.TidalId))))
+            Take(AlbumFields.Of(before).Links, AlbumFields.Of(after).Links, AlbumFields.Of(item).Links,
+                v => (item.CoverUrl, item.SpotifyId, item.TidalId) = (v.CoverUrl, v.SpotifyId, v.TidalId));
 
         if (changed) store.Update(item);
     }

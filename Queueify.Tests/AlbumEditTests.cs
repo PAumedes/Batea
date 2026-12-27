@@ -316,6 +316,23 @@ public sealed class AlbumEditTests : IDisposable
         Assert.Equal((1999, "Pelo", 1.0), (now.Year, now.Source, now.Rating));
     }
 
+    [Theory]
+    [InlineData("s1", null)]
+    [InlineData(null, "1")]
+    public void Undo_KeepsTheNewLink_WhenAnotherAlbumHoldsTheOldOneByNow(string? spotify, string? tidal)
+    {
+        var item = Saved(tidal: "1", spotify: "s1");
+        var opened = AlbumFields.Of(item);
+        var saved = AlbumEdit.Save(_store, item.Uid, opened, opened.Choosing(Found("Piano Bar", "Charly García", 1984, tidal: "2")));
+        Saved("Charly Garcia", "Clics Modernos", tidal: tidal, spotify: spotify);
+
+        AlbumEdit.Undo(_store, saved);
+
+        var now = Now(item);
+        Assert.Equal(("2", null, "https://c/2.jpg"), (now.TidalId, now.SpotifyId, now.CoverUrl));
+        Assert.Equal(("Charly Garcia", "Clics Modernos", 1983), (now.Artist, now.Album, now.Year));
+    }
+
     [Fact]
     public void Undo_OfADeletedAlbum_DoesNotBringItBack()
     {
