@@ -78,15 +78,14 @@ public sealed class SettingsService(UserStores stores, Func<HttpClient> http)
     public async Task<KeyTestResult> TestAsync(string userId, MusicService service, CancellationToken ct)
     {
         var settings = stores.LoadSettings(userId);
-        if (!(service == MusicService.Spotify ? settings.SpotifyConfigured : settings.TidalConfigured))
+        using var client = http();
+        var catalog = Catalogs.All(client).Single(c => c.Service == service);
+        if (!catalog.IsConfigured(settings))
             return new(KeyTestOutcome.Missing);
 
         try
         {
-            using var client = http();
-            _ = service == MusicService.Spotify
-                ? await new SpotifyCatalog(client, () => settings).SearchAsync("Abbey Road", ct)
-                : await new TidalCatalog(client, () => settings).SearchAsync("Abbey Road", ct);
+            _ = await catalog.SearchAsync("Abbey Road", settings, ct);
             return new(KeyTestOutcome.Ok);
         }
         catch (CatalogException ex)

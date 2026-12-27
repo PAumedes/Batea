@@ -75,7 +75,7 @@ public class MatcherScoringTests
     {
         var spotify = Enumerable.Range(0, 15).Select(i => Match("Album " + (char)('a' + i) + "x" + i, ["Artist " + i], 2000 + i)).ToArray();
 
-        var results = Matcher.Combine(spotify, [], "album");
+        var results = Matcher.Combine(spotify, "album");
 
         Assert.Equal(12, results.Count);
         Assert.Equal(results.OrderByDescending(r => r.Score), results);
@@ -86,7 +86,7 @@ public class MatcherScoringTests
     {
         var spotify = Match("Artaud", ["Spinetta"], 1973);
 
-        var results = Matcher.Combine([spotify], [], "spinetta artaud 1973");
+        var results = Matcher.Combine([spotify], "spinetta artaud 1973");
 
         Assert.Equal(spotify.Score, results[0].Score);
         Assert.True(spotify.Score > 0.9);
@@ -98,8 +98,8 @@ public class MatcherScoringTests
     public void The_same_title_and_artist_on_both_services_is_one_row_with_both_links()
     {
         var results = Matcher.Combine(
-            [Match("Artaud", ["Spinetta"], 1973)],
-            [Match("Artaud (Remastered)", ["Spinetta"], 1973, service: MusicService.Tidal)], "spinetta artaud");
+            [Match("Artaud", ["Spinetta"], 1973),
+             Match("Artaud (Remastered)", ["Spinetta"], 1973, service: MusicService.Tidal)], "spinetta artaud");
 
         var one = Assert.Single(results);
         Assert.NotNull(one.Spotify);
@@ -110,8 +110,8 @@ public class MatcherScoringTests
     public void A_result_with_no_artist_joins_the_same_title_from_the_other_service()
     {
         var results = Matcher.Combine(
-            [Match("Greatest Hits", ["Queen"])],
-            [Match("Greatest Hits", [], service: MusicService.Tidal)], "queen greatest hits");
+            [Match("Greatest Hits", ["Queen"]),
+             Match("Greatest Hits", [], service: MusicService.Tidal)], "queen greatest hits");
 
         var one = Assert.Single(results);
         Assert.NotNull(one.Spotify);
@@ -122,8 +122,8 @@ public class MatcherScoringTests
     public void The_same_title_by_different_artists_stays_two_rows()
     {
         var results = Matcher.Combine(
-            [Match("Greatest Hits", ["Queen"])],
-            [Match("Greatest Hits", ["ABBA"], service: MusicService.Tidal)], "greatest hits");
+            [Match("Greatest Hits", ["Queen"]),
+             Match("Greatest Hits", ["ABBA"], service: MusicService.Tidal)], "greatest hits");
 
         Assert.Equal(2, results.Count);
     }
@@ -133,8 +133,8 @@ public class MatcherScoringTests
     {
         // Both normalize to nothing, so their keys are equal; they are still different albums.
         var results = Matcher.Combine(
-            [Match("???", ["Artist One"])],
-            [Match("!!!", [], service: MusicService.Tidal)], "artist");
+            [Match("???", ["Artist One"]),
+             Match("!!!", [], service: MusicService.Tidal)], "artist");
 
         Assert.Equal(2, results.Count);
     }

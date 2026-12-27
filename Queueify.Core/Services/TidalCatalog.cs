@@ -10,18 +10,17 @@ namespace Queueify.Services;
 /// Tidal Open API v2 (JSON:API) album search using the Client Credentials flow.
 /// Search returns album IDs only, so a second request fetches titles, artists and cover art.
 /// </summary>
-public sealed class TidalCatalog(HttpClient http, Func<AppSettings> settings)
+public sealed class TidalCatalog(HttpClient http) : ICatalog
 {
     private const string Api = "https://openapi.tidal.com/v2";
 
-    private string? _token;
-    /// <summary>The keys the cached token was issued for: a changed ID or secret needs a new token.</summary>
-    private string? _tokenKeys;
-    private DateTime _tokenExpires;
+    private volatile CachedToken? _token;
 
-    public async Task<List<AlbumMatch>> SearchAsync(string q, CancellationToken ct)
+    public MusicService Service => MusicService.Tidal;
+    public bool IsConfigured(AppSettings settings) => settings.TidalConfigured;
+
+    public async Task<List<AlbumMatch>> SearchAsync(string q, AppSettings s, CancellationToken ct)
     {
-        var s = settings();
         var country = Uri.EscapeDataString(s.CountryCode);
         var query = Uri.EscapeDataString(q.Trim());
 
@@ -134,14 +133,15 @@ public sealed class TidalCatalog(HttpClient http, Func<AppSettings> settings)
 
     private async Task<string> GetTokenAsync(AppSettings s, CancellationToken ct)
     {
-        if (_token != null && _tokenKeys == KeysOf(s) && DateTime.UtcNow < _tokenExpires)
-            return _token;
+        var keys = KeysOf(s);
+        if (_token is { } cached && cached.ValidFor(keys))
+            return cached.Value;
 
         using var req = new HttpRequestMessage(HttpMethod.Post, "https://auth.tidal.com/v1/oauth2/token")
         {
             Content = new FormUrlEncodedContent([new("grant_type", "client_credentials")]),
         };
-        var basic = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{s.TidalClientId.Trim()}:{s.TidalClientSecret.Trim()}"));
+        var basic = Convert.ToBase64String(Encoding.UTF8.GetBytes(keys));
         req.Headers.Authorization = new AuthenticationHeaderValue("Basic", basic);
 
         using var res = await http.SendAsync(req, ct);
@@ -153,9 +153,8 @@ public sealed class TidalCatalog(HttpClient http, Func<AppSettings> settings)
                 : Loc.F("tidal.signin_error", (int)res.StatusCode));
 
         using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync(ct));
-        _token = doc.RootElement.GetProperty("access_token").GetString();
-        _tokenKeys = KeysOf(s);
-        _tokenExpires = DateTime.UtcNow.AddSeconds(doc.RootElement.GetProperty("expires_in").GetInt32() - 60);
-        return _token!;
+        var token = doc.RootElement.GetProperty("access_token").GetString()!;
+        _token = new CachedToken(token, keys, DateTime.UtcNow.AddSeconds(doc.RootElement.GetProperty("expires_in").GetInt32() - 60));
+        return token;
     }
 }

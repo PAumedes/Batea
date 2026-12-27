@@ -98,7 +98,7 @@ public sealed partial class CloudSync(HttpClient http) : ISyncProvider
         }
         // Upload when this PC has newer settings, or when the queue has none yet and this PC has keys
         // (e.g. it joined a queue that was created before any keys were entered).
-        bool hasKeys = s.SpotifyConfigured || s.TidalConfigured;
+        bool hasKeys = s.AnyCatalogConfigured;
         bool uploadSettings = s.SharedSettingsUpdatedAt is DateTime mine
             ? remoteSettingsAt == null || mine > remoteSettingsAt
             : remoteSettings == null && hasKeys;

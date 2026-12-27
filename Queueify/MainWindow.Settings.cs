@@ -28,7 +28,7 @@ public sealed partial class MainWindow
     // ───────────────────────── Settings ─────────────────────────
 
     private void UpdateSetupInfo() =>
-        SetupInfo.IsOpen = !_settings.SpotifyConfigured && !_settings.TidalConfigured;
+        SetupInfo.IsOpen = !_settings.AnyCatalogConfigured;
 
     private void ApplyPreferredService() =>
         BacklogItem.Preferred = Enum.TryParse<MusicService>(_settings.PreferredService, out var s) ? s : MusicService.Tidal;
@@ -207,10 +207,8 @@ public sealed partial class MainWindow
         try
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(25));
-            var search = service == MusicService.Tidal
-                ? _tidal.SearchAsync("Charly Garcia Clics Modernos", cts.Token)
-                : _spotify.SearchAsync("Charly Garcia Clics Modernos", cts.Token);
-            found = (await search).Count;
+            var catalog = _catalogs.Single(c => c.Service == service);
+            found = (await catalog.SearchAsync("Charly Garcia Clics Modernos", _settings, cts.Token)).Count;
         }
         catch (CatalogException ex) { problem = (ex.Message, ex.KeysRejected); }
         catch (OperationCanceledException) { problem = (Loc.F("service.timeout", service), false); }

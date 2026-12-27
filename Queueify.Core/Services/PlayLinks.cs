@@ -7,9 +7,12 @@ public sealed record PlayLink(string App, string Web);
 
 public static class PlayLinks
 {
-    public static PlayLink For(MusicService service, string id) => service == MusicService.Spotify
-        ? new($"spotify:album:{id}", $"https://open.spotify.com/album/{id}")
-        : new($"tidal://album/{id}", $"https://tidal.com/album/{id}");
+    public static PlayLink For(MusicService service, string id) => service switch
+    {
+        MusicService.Spotify => new($"spotify:album:{id}", $"https://open.spotify.com/album/{id}"),
+        MusicService.Tidal => new($"tidal://album/{id}", $"https://tidal.com/album/{id}"),
+        _ => throw new ArgumentOutOfRangeException(nameof(service), service, null),
+    };
 
     /// <summary>
     /// The link for a saved album on <paramref name="preferred"/>, or on the other service when only that
@@ -29,7 +32,7 @@ public static class PlayLinks
     /// <summary>The link on exactly this service, or null when the album isn't there or its id is not a plain token.</summary>
     public static PlayLink? Only(BacklogItem item, MusicService service)
     {
-        var id = service == MusicService.Spotify ? item.SpotifyId : item.TidalId;
+        var id = item.IdFor(service);
         return IsPlainId(id) ? For(service, id!) : null;
     }
 

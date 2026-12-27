@@ -31,7 +31,7 @@ public static class SyncSetup
 
         // Creating: this PC's keys go up. Joining: the online queue's keys win (or this PC's, if the queue has none yet).
         trial.SharedSettingsUpdatedAt = target.Joining ? null
-            : trial.SpotifyConfigured || trial.TidalConfigured ? BacklogStore.Now() : null;
+            : trial.AnyCatalogConfigured ? BacklogStore.Now() : null;
 
         if (previousSync != null)
         {

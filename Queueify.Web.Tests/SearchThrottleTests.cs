@@ -1,4 +1,5 @@
 using Queueify.Models;
+using Queueify.Services;
 using Queueify.Web.Services;
 
 namespace Queueify.Web.Tests;
@@ -8,11 +9,11 @@ public class SearchThrottleTests
     private sealed class Counting : ICatalogs
     {
         public int Calls;
-        public Task<List<AlbumMatch>> SearchAsync(MusicService s, string q, string u, AppSettings st, CancellationToken ct)
+        public IReadOnlyList<ICatalog> For(string userId) => StubCatalogs.With((_, _, _) =>
         {
             Interlocked.Increment(ref Calls);
             return Task.FromResult(new List<AlbumMatch>());
-        }
+        });
     }
 
     private static readonly AppSettings Keys = new() { SpotifyClientId = "i", SpotifyClientSecret = "s" };

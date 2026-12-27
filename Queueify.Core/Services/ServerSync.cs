@@ -113,7 +113,7 @@ public sealed class ServerSync(HttpClient http, int maxBatch = ServerSync.MaxBat
             // Rows already known (the overlap, or ones just sent) don't count, or an idle sync would never end.
             bool more = sent < dirty.Count || applied > 0 || fullPage;
             if (!more && firstConnection && !serverHadSettings && s.SharedSettingsUpdatedAt == null
-                && (s.SpotifyConfigured || s.TidalConfigured))
+                && s.AnyCatalogConfigured)
             {
                 // A new server with no keys yet: this PC's keys become the shared ones.
                 s.SharedSettingsUpdatedAt = BacklogStore.Now();

@@ -43,6 +43,14 @@ public sealed class BacklogItem : INotifyPropertyChanged
     /// <summary>Which app the Play button opens when an album is on both services.</summary>
     public static MusicService Preferred { get; set; } = MusicService.Tidal;
 
+    /// <summary>The album's id on a service, empty or null when it has none there.</summary>
+    public string? IdFor(MusicService service) => service switch
+    {
+        MusicService.Spotify => SpotifyId,
+        MusicService.Tidal => TidalId,
+        _ => throw new ArgumentOutOfRangeException(nameof(service), service, null),
+    };
+
     public bool HasSpotify => !string.IsNullOrEmpty(SpotifyId);
     public bool HasTidal => !string.IsNullOrEmpty(TidalId);
     public bool IsListened => ListenedAt != null;

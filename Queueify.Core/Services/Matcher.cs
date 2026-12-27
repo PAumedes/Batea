@@ -47,14 +47,14 @@ public static partial class Matcher
     }
 
     /// <summary>
-    /// Scores both services' results against what was typed and merges the same album from Spotify
+    /// Scores the services' results against what was typed and merges the same album from Spotify
     /// and Tidal into one row, best match first. A number like 1989 is read both ways, as a release
     /// year and as part of the title ("Taylor Swift 1989", "Prince 1999"), and the better reading wins.
     /// </summary>
-    public static List<AlbumResult> Combine(IEnumerable<AlbumMatch> spotify, IEnumerable<AlbumMatch> tidal, string raw)
+    public static List<AlbumResult> Combine(IEnumerable<AlbumMatch> matches, string raw)
     {
         var (text, year) = ExtractYear(raw);
-        var all = spotify.Concat(tidal).ToList();
+        var all = matches.ToList();
         foreach (var m in all)
             m.Score = year == null ? ScoreQuery(text, null, m) : Math.Max(ScoreQuery(text, year, m), ScoreQuery(raw, null, m));
 

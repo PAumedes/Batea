@@ -115,6 +115,10 @@ public sealed class AppSettings
     public bool TidalConfigured =>
         !string.IsNullOrWhiteSpace(TidalClientId) && !string.IsNullOrWhiteSpace(TidalClientSecret);
 
+    /// <summary>Whether this PC has keys for at least one service: enough to search, and worth sharing.</summary>
+    [JsonIgnore]
+    public bool AnyCatalogConfigured => SpotifyConfigured || TidalConfigured;
+
     public bool CloudConfigured =>
         !string.IsNullOrWhiteSpace(CloudProjectId) && !string.IsNullOrWhiteSpace(CloudQueueKey);
 
