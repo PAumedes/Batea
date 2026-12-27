@@ -208,7 +208,7 @@ public sealed partial class MainWindow
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(25));
             var catalog = _catalogs.Single(c => c.Service == service);
-            found = (await catalog.SearchAsync("Charly Garcia Clics Modernos", cts.Token)).Count;
+            found = (await catalog.SearchAsync("Charly Garcia Clics Modernos", _settings, cts.Token)).Count;
         }
         catch (CatalogException ex) { problem = (ex.Message, ex.KeysRejected); }
         catch (OperationCanceledException) { problem = (Loc.F("service.timeout", service), false); }

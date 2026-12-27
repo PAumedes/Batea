@@ -125,7 +125,7 @@ public class AlbumSearchTests
         public Func<string, List<AlbumMatch>>? OnSearch { get; set; }
         public List<(MusicService Service, string Query)> Asked { get; } = [];
 
-        public IReadOnlyList<ICatalog> For(string userId, AppSettings settings) => StubCatalogs.For(settings, SearchAsync);
+        public IReadOnlyList<ICatalog> For(string userId) => StubCatalogs.With(SearchAsync);
 
         private Task<List<AlbumMatch>> SearchAsync(MusicService service, string query, CancellationToken ct)
         {

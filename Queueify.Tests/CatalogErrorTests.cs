@@ -21,13 +21,13 @@ public class CatalogErrorTests
 
     private static Task<CatalogException> Spotify(HttpStatusCode token, HttpStatusCode search, string body = "{}") =>
         Assert.ThrowsAsync<CatalogException>(() =>
-            new SpotifyCatalog(new HttpClient(new FakeApi(token, search, body)),
-                () => new AppSettings { SpotifyClientId = "id", SpotifyClientSecret = "s" }).SearchAsync("x", CancellationToken.None));
+            new SpotifyCatalog(new HttpClient(new FakeApi(token, search, body)))
+                .SearchAsync("x", new AppSettings { SpotifyClientId = "id", SpotifyClientSecret = "s" }, CancellationToken.None));
 
     private static Task<CatalogException> Tidal(HttpStatusCode token, HttpStatusCode search) =>
         Assert.ThrowsAsync<CatalogException>(() =>
-            new TidalCatalog(new HttpClient(new FakeApi(token, search)),
-                () => new AppSettings { TidalClientId = "id", TidalClientSecret = "s" }).SearchAsync("x", CancellationToken.None));
+            new TidalCatalog(new HttpClient(new FakeApi(token, search)))
+                .SearchAsync("x", new AppSettings { TidalClientId = "id", TidalClientSecret = "s" }, CancellationToken.None));
 
     [Theory]
     [InlineData(HttpStatusCode.BadRequest)]

@@ -10,19 +10,15 @@ namespace Queueify.Services;
 /// Spotify Web API album search using the Client Credentials flow (no user login needed).
 /// Development Mode caps search at 10 results, which is plenty for "artist + album".
 /// </summary>
-public sealed class SpotifyCatalog(HttpClient http, Func<AppSettings> settings) : ICatalog
+public sealed class SpotifyCatalog(HttpClient http) : ICatalog
 {
-    private string? _token;
-    /// <summary>The keys the cached token was issued for: a changed ID or secret needs a new token.</summary>
-    private string? _tokenKeys;
-    private DateTime _tokenExpires;
+    private volatile CachedToken? _token;
 
     public MusicService Service => MusicService.Spotify;
-    public bool Configured => settings().SpotifyConfigured;
+    public bool IsConfigured(AppSettings settings) => settings.SpotifyConfigured;
 
-    public async Task<List<AlbumMatch>> SearchAsync(string q, CancellationToken ct)
+    public async Task<List<AlbumMatch>> SearchAsync(string q, AppSettings s, CancellationToken ct)
     {
-        var s = settings();
         var token = await GetTokenAsync(s, ct);
         var url = $"https://api.spotify.com/v1/search?type=album&limit=10&market={Uri.EscapeDataString(s.CountryCode)}&q={Uri.EscapeDataString(q)}";
 
@@ -55,14 +51,15 @@ public sealed class SpotifyCatalog(HttpClient http, Func<AppSettings> settings) 
 
     private async Task<string> GetTokenAsync(AppSettings s, CancellationToken ct)
     {
-        if (_token != null && _tokenKeys == KeysOf(s) && DateTime.UtcNow < _tokenExpires)
-            return _token;
+        var keys = KeysOf(s);
+        if (_token is { } cached && cached.ValidFor(keys))
+            return cached.Value;
 
         using var req = new HttpRequestMessage(HttpMethod.Post, "https://accounts.spotify.com/api/token")
         {
             Content = new FormUrlEncodedContent([new("grant_type", "client_credentials")]),
         };
-        var basic = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{s.SpotifyClientId.Trim()}:{s.SpotifyClientSecret.Trim()}"));
+        var basic = Convert.ToBase64String(Encoding.UTF8.GetBytes(keys));
         req.Headers.Authorization = new AuthenticationHeaderValue("Basic", basic);
 
         using var res = await http.SendAsync(req, ct);
@@ -71,10 +68,9 @@ public sealed class SpotifyCatalog(HttpClient http, Func<AppSettings> settings) 
         await ThrowIfFailedAsync(res, ct);
 
         using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync(ct));
-        _token = doc.RootElement.GetProperty("access_token").GetString();
-        _tokenKeys = KeysOf(s);
-        _tokenExpires = DateTime.UtcNow.AddSeconds(doc.RootElement.GetProperty("expires_in").GetInt32() - 60);
-        return _token!;
+        var token = doc.RootElement.GetProperty("access_token").GetString()!;
+        _token = new CachedToken(token, keys, DateTime.UtcNow.AddSeconds(doc.RootElement.GetProperty("expires_in").GetInt32() - 60));
+        return token;
     }
 
     private async Task ThrowIfFailedAsync(HttpResponseMessage res, CancellationToken ct)

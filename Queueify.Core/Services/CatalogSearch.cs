@@ -9,14 +9,14 @@ public sealed record CatalogSearchResult(List<AlbumResult> Results, List<string>
 public static class CatalogSearch
 {
     /// <summary>Null when <paramref name="ct"/> was cancelled because a newer search replaced this one.</summary>
-    public static async Task<CatalogSearchResult?> RunAsync(IReadOnlyList<ICatalog> catalogs, string raw, CancellationToken ct)
+    public static async Task<CatalogSearchResult?> RunAsync(IReadOnlyList<ICatalog> catalogs, AppSettings settings, string raw, CancellationToken ct)
     {
         var errors = new List<string>();
         var found = new List<AlbumMatch>();
 
         async Task AskAllAsync(string q)
         {
-            var asks = catalogs.Where(c => c.Configured).Select(c => SafeAsync(c, q)).ToList();
+            var asks = catalogs.Where(c => c.IsConfigured(settings)).Select(c => SafeAsync(c, q)).ToList();
             // Answers come back in the catalogs' order, not in the order they arrived.
             foreach (var (matches, error) in await Task.WhenAll(asks))
             {
@@ -28,7 +28,7 @@ public static class CatalogSearch
         async Task<(List<AlbumMatch> Matches, string? Error)> SafeAsync(ICatalog catalog, string q)
         {
             string problem;
-            try { return (await catalog.SearchAsync(q, ct), null); }
+            try { return (await catalog.SearchAsync(q, settings, ct), null); }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { return ([], null); }
             catch (OperationCanceledException) { problem = Loc.T("search.timeout"); }
             catch (CatalogException ex) { problem = ex.Message; }

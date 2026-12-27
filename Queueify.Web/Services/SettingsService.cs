@@ -79,13 +79,13 @@ public sealed class SettingsService(UserStores stores, Func<HttpClient> http)
     {
         var settings = stores.LoadSettings(userId);
         using var client = http();
-        var catalog = Catalogs.All(client, () => settings).Single(c => c.Service == service);
-        if (!catalog.Configured)
+        var catalog = Catalogs.All(client).Single(c => c.Service == service);
+        if (!catalog.IsConfigured(settings))
             return new(KeyTestOutcome.Missing);
 
         try
         {
-            _ = await catalog.SearchAsync("Abbey Road", ct);
+            _ = await catalog.SearchAsync("Abbey Road", settings, ct);
             return new(KeyTestOutcome.Ok);
         }
         catch (CatalogException ex)

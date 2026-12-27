@@ -4,10 +4,10 @@ using Queueify.Services;
 
 namespace Queueify.Web.Services;
 
-/// <summary>The catalogs that search for one user, with the keys that user saved. The seam tests replace.</summary>
+/// <summary>The catalogs that search for one user. The seam tests replace.</summary>
 public interface ICatalogs
 {
-    IReadOnlyList<ICatalog> For(string userId, AppSettings settings);
+    IReadOnlyList<ICatalog> For(string userId);
 }
 
 /// <summary>
@@ -18,22 +18,10 @@ public sealed class HttpCatalogs(IHttpClientFactory http) : ICatalogs
 {
     public const string ClientName = "catalogs";
 
-    private sealed class User
-    {
-        public volatile AppSettings Settings = new();
-        public IReadOnlyList<ICatalog> All { get; }
+    private readonly ConcurrentDictionary<string, IReadOnlyList<ICatalog>> _users = new();
 
-        public User(HttpClient client) => All = Catalogs.All(client, () => Settings);
-    }
-
-    private readonly ConcurrentDictionary<string, User> _users = new();
-
-    public IReadOnlyList<ICatalog> For(string userId, AppSettings settings)
-    {
-        var user = _users.GetOrAdd(userId, _ => new User(http.CreateClient(ClientName)));
-        user.Settings = settings;
-        return user.All;
-    }
+    public IReadOnlyList<ICatalog> For(string userId) =>
+        _users.GetOrAdd(userId, _ => Catalogs.All(http.CreateClient(ClientName)));
 }
 
 /// <summary>What one search found: the merged rows, what went wrong per service, and whether the best row is a confident match.</summary>
@@ -68,7 +56,7 @@ public sealed class AlbumSearch(ICatalogs catalogs)
         if (!Allowed(userId))
             return new SearchOutcome([], [Loc.T("web.add.throttled")], false, Throttled: true);
 
-        return await CatalogSearch.RunAsync(catalogs.For(userId, settings), raw, ct) is { } found
+        return await CatalogSearch.RunAsync(catalogs.For(userId), settings, raw, ct) is { } found
             ? new SearchOutcome(found.Results, found.Errors, found.Confident)
             : null;
     }

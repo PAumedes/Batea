@@ -9,7 +9,7 @@ public class SearchThrottleTests
     private sealed class Counting : ICatalogs
     {
         public int Calls;
-        public IReadOnlyList<ICatalog> For(string userId, AppSettings settings) => StubCatalogs.For(settings, (_, _, _) =>
+        public IReadOnlyList<ICatalog> For(string userId) => StubCatalogs.With((_, _, _) =>
         {
             Interlocked.Increment(ref Calls);
             return Task.FromResult(new List<AlbumMatch>());

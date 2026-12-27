@@ -73,7 +73,7 @@ public sealed partial class MainWindow : Window
         _settings = AppData.LoadSettings();
         _store = new BacklogStore(AppData.DatabasePath);
         _all = _store.LoadAll();
-        _catalogs = Catalogs.All(Http, () => _settings);
+        _catalogs = Catalogs.All(Http);
         _cloud = new CloudSync(Http);
         ApplyPreferredService();
 
@@ -325,7 +325,7 @@ public sealed partial class MainWindow : Window
         SearchStatus.Text = Loc.T("search.searching");
         AddWithoutLink.Visibility = Visibility.Collapsed;
 
-        if (await CatalogSearch.RunAsync(_catalogs, raw, cts.Token) is not { } outcome) return;
+        if (await CatalogSearch.RunAsync(_catalogs, _settings, raw, cts.Token) is not { } outcome) return;
         var (results, errors, confident) = outcome;
 
         SearchProgress.Visibility = Visibility.Collapsed;

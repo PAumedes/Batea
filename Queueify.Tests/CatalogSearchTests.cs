@@ -13,10 +13,11 @@ public class CatalogSearchTests
     {
         public MusicService Service => service;
         public bool Configured { get; init; } = true;
+        public bool IsConfigured(AppSettings settings) => Configured;
         public Func<string, CancellationToken, Task<List<AlbumMatch>>>? Answer { get; init; }
         public List<string> Asked { get; } = [];
 
-        public Task<List<AlbumMatch>> SearchAsync(string q, CancellationToken ct)
+        public Task<List<AlbumMatch>> SearchAsync(string q, AppSettings settings, CancellationToken ct)
         {
             Asked.Add(q);
             return Answer?.Invoke(q, ct) ?? Task.FromResult(answer.ToList());
@@ -26,7 +27,7 @@ public class CatalogSearchTests
     private static Fake Failing(MusicService service, Exception e) => new(service) { Answer = (_, _) => Task.FromException<List<AlbumMatch>>(e) };
 
     private static Task<CatalogSearchResult?> Run(string raw, params ICatalog[] catalogs) =>
-        CatalogSearch.RunAsync(catalogs, raw, TestContext.Current.CancellationToken);
+        CatalogSearch.RunAsync(catalogs, new AppSettings(), raw, TestContext.Current.CancellationToken);
 
     [Fact]
     public async Task The_same_album_on_both_services_is_one_confident_row()
@@ -113,7 +114,7 @@ public class CatalogSearchTests
             Answer = (_, ct) => { cts.Cancel(); return Task.FromCanceled<List<AlbumMatch>>(ct); },
         };
 
-        Assert.Null(await CatalogSearch.RunAsync([catalog], "Prince 1999", cts.Token));
+        Assert.Null(await CatalogSearch.RunAsync([catalog], new AppSettings(), "Prince 1999", cts.Token));
         Assert.Single(catalog.Asked);
     }
 
@@ -163,14 +164,14 @@ public class CatalogSearchTests
     [Fact]
     public void The_apps_catalogs_are_spotify_then_tidal_and_follow_the_keys()
     {
-        var settings = new AppSettings { TidalClientId = "i", TidalClientSecret = "s" };
         using var http = new HttpClient();
 
-        var catalogs = Catalogs.All(http, () => settings);
+        var catalogs = Catalogs.All(http);
 
         Assert.Equal([MusicService.Spotify, MusicService.Tidal], catalogs.Select(c => c.Service));
-        Assert.Equal([false, true], catalogs.Select(c => c.Configured));
-        settings = new AppSettings { SpotifyClientId = "i", SpotifyClientSecret = "s" };
-        Assert.Equal([true, false], catalogs.Select(c => c.Configured));
+        var tidalKeys = new AppSettings { TidalClientId = "i", TidalClientSecret = "s" };
+        Assert.Equal([false, true], catalogs.Select(c => c.IsConfigured(tidalKeys)));
+        var spotifyKeys = new AppSettings { SpotifyClientId = "i", SpotifyClientSecret = "s" };
+        Assert.Equal([true, false], catalogs.Select(c => c.IsConfigured(spotifyKeys)));
     }
 }

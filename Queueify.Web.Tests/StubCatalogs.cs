@@ -3,19 +3,16 @@ using Queueify.Services;
 
 namespace Queueify.Web.Tests;
 
-/// <summary>Both services, configured as the settings say, answered by the test.</summary>
+/// <summary>Both services, configured as the search's settings say, answered by the test.</summary>
 internal static class StubCatalogs
 {
-    public static IReadOnlyList<ICatalog> For(AppSettings settings, Func<MusicService, string, CancellationToken, Task<List<AlbumMatch>>> search) =>
-    [
-        new Stub(MusicService.Spotify, settings.SpotifyConfigured, search),
-        new Stub(MusicService.Tidal, settings.TidalConfigured, search),
-    ];
+    public static IReadOnlyList<ICatalog> With(Func<MusicService, string, CancellationToken, Task<List<AlbumMatch>>> search) =>
+        [new Stub(MusicService.Spotify, search), new Stub(MusicService.Tidal, search)];
 
-    private sealed class Stub(MusicService service, bool configured, Func<MusicService, string, CancellationToken, Task<List<AlbumMatch>>> search) : ICatalog
+    private sealed class Stub(MusicService service, Func<MusicService, string, CancellationToken, Task<List<AlbumMatch>>> search) : ICatalog
     {
         public MusicService Service => service;
-        public bool Configured => configured;
-        public Task<List<AlbumMatch>> SearchAsync(string q, CancellationToken ct) => search(service, q, ct);
+        public bool IsConfigured(AppSettings settings) => service == MusicService.Spotify ? settings.SpotifyConfigured : settings.TidalConfigured;
+        public Task<List<AlbumMatch>> SearchAsync(string q, AppSettings settings, CancellationToken ct) => search(service, q, ct);
     }
 }

@@ -84,7 +84,7 @@ public abstract class WebComponentTests : BunitContext
         /// <summary>When set, searches wait here until the test lets them go.</summary>
         public TaskCompletionSource? Gate { get; set; }
 
-        public IReadOnlyList<ICatalog> For(string userId, AppSettings settings) => StubCatalogs.For(settings, SearchAsync);
+        public IReadOnlyList<ICatalog> For(string userId) => StubCatalogs.With(SearchAsync);
 
         public async Task<List<AlbumMatch>> SearchAsync(MusicService service, string query, CancellationToken ct)
         {
@@ -642,7 +642,7 @@ public sealed class AddPageTests : WebComponentTests
 
     private sealed class ThrowingSpotify(FakeCatalogs inner) : ICatalogs
     {
-        public IReadOnlyList<ICatalog> For(string userId, AppSettings settings) => StubCatalogs.For(settings, (service, query, ct) =>
+        public IReadOnlyList<ICatalog> For(string userId) => StubCatalogs.With((service, query, ct) =>
             service == MusicService.Spotify ? throw new CatalogException("Spotify refused") : inner.SearchAsync(service, query, ct));
     }
 }
