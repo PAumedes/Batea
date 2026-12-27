@@ -19,6 +19,16 @@ public class AlbumLinkTests
     [InlineData("  Listen to this! https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy?si=a ")]
     [InlineData("Clics Modernos (https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy).")]
     [InlineData("mirá <https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy>, buenísimo")]
+    // Glued to what comes before, or with something stuck on after the id.
+    [InlineData("[Signos](https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy)")]
+    [InlineData("Mirá:https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy")]
+    [InlineData("estohttps://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy")]
+    [InlineData("*https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy*")]
+    [InlineData("🎵https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy🎵")]
+    [InlineData("acá\u200Bspotify:album:4aawyAB9vmqN3uQ7FjRGTy\u200B")]
+    [InlineData("https://open.spotify.com./album/4aawyAB9vmqN3uQ7FjRGTy…")]
+    [InlineData("https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy—")]
+    [InlineData("https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy。")]
     [InlineData("first https://open.spotify.com/track/4aawyAB9vmqN3uQ7FjRGTy then\nhttps://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy")]
     public void Spotify_album_links(string text) =>
         Assert.Equal(new AlbumLink(LinkKind.Album, MusicService.Spotify, Sp), AlbumLink.Parse(text));
@@ -74,6 +84,11 @@ public class AlbumLinkTests
     [InlineData("https://nottidal.com/album/123")]
     [InlineData("https://tidal.com.evil.com/album/123")]
     [InlineData("ftp://tidal.com/album/123")]
+    [InlineData("https://user@open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy")]
+    [InlineData("https://open.spotify.com:444/album/4aawyAB9vmqN3uQ7FjRGTy")]
+    // A service's name in a sentence: without a scheme it takes a path to be a link.
+    [InlineData("Tidal.com sessions")]
+    [InlineData("Live at open.spotify.com")]
     [InlineData("https://[not a url")]
     public void Anything_else_is_ordinary_text(string text) => Assert.Null(AlbumLink.Parse(text));
 }

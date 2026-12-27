@@ -74,7 +74,7 @@ public static class CatalogSearch
         var results = Combine();
 
         // "Prince 1999": the first search left the year out; the number may be the title, so try with it.
-        if (pasted == null && Matcher.ShouldRetryWithYear(raw, results))
+        if (Matcher.ShouldRetryWithYear(raw, results))
         {
             await AskAllAsync(raw);
             if (ct.IsCancellationRequested) return null;

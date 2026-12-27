@@ -11,7 +11,7 @@ public enum LinkKind { Album, NotAnAlbum, Short }
 /// </summary>
 public sealed record AlbumLink(LinkKind Kind, MusicService Service, string Id = "")
 {
-    private const string Punctuation = "<>()[]{}\"'“”‘’«».,;:!?";
+    private static readonly string[] Schemes = ["https://", "http://", "spotify:", "tidal://"];
 
     /// <summary>
     /// The link in <paramref name="text"/>, which may be a whole shared message: the first album there is,
@@ -22,11 +22,26 @@ public sealed record AlbumLink(LinkKind Kind, MusicService Service, string Id = 
         AlbumLink? other = null;
         foreach (var word in text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
         {
-            var link = Read(word.Trim(Punctuation.ToCharArray()));
+            var link = Read(Cut(word));
             if (link?.Kind == LinkKind.Album) return link;
             other ??= link;
         }
         return other;
+    }
+
+    /// <summary>
+    /// The address inside a word. Text, brackets or an emoji may be stuck to either side of it: it starts at
+    /// the first scheme (so an address inside another one is not taken), and ends at its last letter, digit
+    /// or slash.
+    /// </summary>
+    private static string Cut(string word)
+    {
+        var scheme = Schemes.Select(s => word.IndexOf(s, StringComparison.OrdinalIgnoreCase)).Where(i => i >= 0).DefaultIfEmpty(-1).Min();
+        var start = Math.Max(scheme, 0);
+        while (scheme < 0 && start < word.Length && !char.IsAsciiLetterOrDigit(word[start])) start++;
+        var end = word.Length;
+        while (end > start && !char.IsAsciiLetterOrDigit(word[end - 1]) && word[end - 1] != '/') end--;
+        return word[start..end];
     }
 
     private static AlbumLink? Read(string word)
@@ -41,15 +56,18 @@ public sealed record AlbumLink(LinkKind Kind, MusicService Service, string Id = 
             return Tidal(word["tidal://".Length..].Split('?', '#')[0].Split('/', StringSplitOptions.RemoveEmptyEntries));
 
         // Addresses are often copied without their scheme.
-        if (!Uri.TryCreate(word.Contains("://") ? word : "https://" + word, UriKind.Absolute, out var uri)
+        var bare = !word.Contains("://");
+        if (!Uri.TryCreate(bare ? "https://" + word : word, UriKind.Absolute, out var uri)
             || (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp)
             || uri.UserInfo.Length > 0 || !uri.IsDefaultPort)
             return null;
 
         var path = uri.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (bare && path.Length == 0) return null;   // "Tidal.com sessions" only names the service
+
         // Whole host names only: a look-alike is not the service. Written with their slashes, so that
         // none of them reads as a string-table key.
-        return ("//" + uri.Host.ToLowerInvariant()) switch
+        return ("//" + uri.Host.TrimEnd('.').ToLowerInvariant()) switch
         {
             "//open.spotify.com" => (path is [var intl, .. var rest] && intl.StartsWith("intl-", StringComparison.Ordinal) ? rest : path)
                 is ["album", var id] ? Spotify(id) : new(LinkKind.NotAnAlbum, MusicService.Spotify),
