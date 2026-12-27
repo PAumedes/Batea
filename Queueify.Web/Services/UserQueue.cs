@@ -171,6 +171,26 @@ public sealed class UserQueue(UserStores stores, IUserContext user)
         Show(item.Uid, current);
     }
 
+    /// <summary>The album as stored now, shown as such; null when it was deleted.</summary>
+    public BacklogItem? Current(string uid)
+    {
+        var stored = Store.FindByUid(uid);
+        Show(uid, stored);
+        return stored is { Deleted: false } ? stored : null;
+    }
+
+    /// <summary>Saves the edit dialog's changes (<see cref="AlbumEdit.Save"/>), with the way to take them back.</summary>
+    public (AlbumEditResult Result, Action Undo) Edit(string uid, AlbumFields opened, AlbumFields edited)
+    {
+        var result = AlbumEdit.Save(Store, uid, opened, edited);
+        Show(uid, Store.FindByUid(uid));
+        return (result, () =>
+        {
+            AlbumEdit.Undo(Store, result);
+            Show(uid, Store.FindByUid(uid));
+        });
+    }
+
     public Action Delete(BacklogItem item)
     {
         Store.Delete(Store.FindByUid(item.Uid) ?? item);

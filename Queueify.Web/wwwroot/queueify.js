@@ -12,6 +12,8 @@
 
   // Ctrl+F filters the queue (or searches on Add); Ctrl+K goes to Add; F1 opens Help.
   document.addEventListener('keydown', function (e) {
+    // Behind a modal dialog the page is out of reach, and leaving it would drop what was typed.
+    if (document.querySelector('dialog[open]')) return;
     if (e.key === 'F1') {
       const help = document.querySelector('a[data-q-nav="help"]');
       if (help) { e.preventDefault(); help.click(); }
@@ -71,6 +73,12 @@
       if (el) el.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     },
     focus: function (selector) { return focusFirst(selector); },
+    showDialog: function (id) {
+      const el = document.getElementById(id);
+      if (!el || el.open) return;
+      document.querySelectorAll('details.q-menu[open]').forEach(function (d) { d.removeAttribute('open'); });
+      el.showModal();
+    },
     theme: function () { return document.documentElement.dataset.qTheme || 'system'; },
     get: function (key) { try { return localStorage.getItem(key); } catch (_) { return null; } },
     getMany: function (keys) { return keys.map(function (key) { try { return localStorage.getItem(key); } catch (_) { return null; } }); },
