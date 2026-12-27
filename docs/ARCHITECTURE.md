@@ -47,7 +47,8 @@ flowchart LR
 | `BacklogStore` | SQLite queue. Rows carry a stable `uid`, `updated_at` (always UTC), `dirty` and soft `deleted`, for sync. Schema work and the switch to WAL run once per database file and process; a sync page is applied in one transaction (`ApplyRemoteBatch`) and `MergeBackup` takes the write lock first. |
 | `AlbumYear` | The one rule for which release years are believed (1000-3000), used by the PC app, the sync client and the web server. |
 | `Matcher` | Splits a typed line into text and year, merges Spotify and Tidal results, scores them. |
-| `ICatalog`, `Catalogs`, `CatalogSearch` | One catalog per service, listed in one place; the search flow both apps run: every configured catalog at once, errors as readable messages, the year retry. |
+| `AlbumLink` | Finds a Spotify or Tidal album link in pasted text; only the ID is used, with the official API; the pasted address is never opened. |
+| `ICatalog`, `Catalogs`, `CatalogSearch` | One catalog per service, listed in one place, with a lookup by ID for a pasted link; the search flow both apps run: every configured catalog at once, errors as readable messages, the year retry. |
 | `SpotifyCatalog`, `TidalCatalog` | Album search with the Client Credentials flow; tokens cached per ID and secret. |
 | `CloudSync` | Firestore REST: uploads dirty rows, downloads rows newer than the last server time, shared settings. |
 | `ServerSync` | The second provider ([ADR-0010](adr/0010-web-app-and-shared-queue.md)): one `POST /api/sync` round trip with a personal access token, repeated until nothing more comes. Same rules as `CloudSync` (newest `UpdatedAt` wins, soft deletions); HTTPS only, no redirects, 20 s per request, errors never carry the token. |

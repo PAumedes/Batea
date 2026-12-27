@@ -19,12 +19,8 @@ public sealed class SpotifyCatalog(HttpClient http) : ICatalog
 
     public async Task<List<AlbumMatch>> SearchAsync(string q, AppSettings s, CancellationToken ct)
     {
-        var token = await GetTokenAsync(s, ct);
         var url = $"https://api.spotify.com/v1/search?type=album&limit=10&market={Uri.EscapeDataString(s.CountryCode)}&q={Uri.EscapeDataString(q)}";
-
-        using var req = new HttpRequestMessage(HttpMethod.Get, url);
-        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        using var res = await http.SendAsync(req, ct);
+        using var res = await GetAsync(s, url, ct);
         await ThrowIfFailedAsync(res, ct);
 
         using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync(ct));
@@ -32,20 +28,61 @@ public sealed class SpotifyCatalog(HttpClient http) : ICatalog
         foreach (var a in doc.RootElement.GetProperty("albums").GetProperty("items").EnumerateArray())
         {
             if (a.ValueKind != JsonValueKind.Object) continue;
-            matches.Add(new AlbumMatch
-            {
-                Service = MusicService.Spotify,
-                Id = a.GetProperty("id").GetString()!,
-                Title = a.GetProperty("name").GetString() ?? "",
-                Artists = a.GetProperty("artists").EnumerateArray()
-                    .Select(x => x.GetProperty("name").GetString() ?? "").ToList(),
-                Year = ParseYear(a.TryGetProperty("release_date", out var rd) ? rd.GetString() : null),
-                AlbumType = a.TryGetProperty("album_type", out var t) ? t.GetString() : null,
-                CoverUrl = PickImage(a),
-            });
+            matches.Add(ParseAlbum(a, a.GetProperty("id").GetString()!));
         }
         return matches;
     }
+
+    public async Task<AlbumMatch?> AlbumAsync(string id, AppSettings s, CancellationToken ct)
+    {
+        try
+        {
+            using var res = await GetAsync(s, $"https://api.spotify.com/v1/albums/{id}?market={Uri.EscapeDataString(s.CountryCode)}", ct);
+            if (res.StatusCode == HttpStatusCode.NotFound) return null;
+            // An id of the right shape can still be one that was never issued, which gets a 400.
+            if (res.StatusCode == HttpStatusCode.BadRequest && (await res.Content.ReadAsStringAsync(ct)).Contains("base62")) return null;
+            await ThrowIfFailedAsync(res, ct);
+
+            using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync(ct));
+            var album = ParseAlbum(doc.RootElement, id);
+            // A withdrawn album comes back nameless.
+            return album.Title.Length > 0 && PlayableThere(doc.RootElement) ? album : null;
+        }
+        catch (Exception e) when (CatalogAnswer.Unreadable(e)) { throw CatalogAnswer.Error(e); }
+    }
+
+    /// <summary>
+    /// Asked with a market, an album that can't be played there may still be answered: marked as restricted,
+    /// or with none of its tracks playable.
+    /// </summary>
+    private static bool PlayableThere(JsonElement album)
+    {
+        if (album.TryGetProperty("restrictions", out var r) && r.TryGetProperty("reason", out var why) && why.GetString() == "market")
+            return false;
+        if (!album.TryGetProperty("tracks", out var tracks)) return true;
+        var items = tracks.GetProperty("items").EnumerateArray().ToList();
+        return items.Count == 0 || !items.All(t => t.TryGetProperty("is_playable", out var p) && p.ValueKind == JsonValueKind.False);
+    }
+
+    private async Task<HttpResponseMessage> GetAsync(AppSettings s, string url, CancellationToken ct)
+    {
+        var token = await GetTokenAsync(s, ct);
+        using var req = new HttpRequestMessage(HttpMethod.Get, url);
+        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return await http.SendAsync(req, ct);
+    }
+
+    private static AlbumMatch ParseAlbum(JsonElement a, string id) => new()
+    {
+        Service = MusicService.Spotify,
+        Id = id,
+        Title = a.GetProperty("name").GetString() ?? "",
+        Artists = a.GetProperty("artists").EnumerateArray()
+            .Select(x => x.GetProperty("name").GetString() ?? "").ToList(),
+        Year = ParseYear(a.TryGetProperty("release_date", out var rd) ? rd.GetString() : null),
+        AlbumType = a.TryGetProperty("album_type", out var t) ? t.GetString() : null,
+        CoverUrl = PickImage(a),
+    };
 
     private static string KeysOf(AppSettings s) => $"{s.SpotifyClientId.Trim()}:{s.SpotifyClientSecret.Trim()}";
 

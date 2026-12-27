@@ -32,7 +32,7 @@
         <label for="q-search">@Loc.T("pane.search")</label>
         <div class="q-searchbox">
             <Ico Name="search" />
-            <input id="q-search" class="q-input big" type="search" data-q-search maxlength="200" autocomplete="off" autocapitalize="words" enterkeyhint="search"
+            <input id="q-search" class="q-input big" type="search" data-q-search maxlength="2000" autocomplete="off" autocapitalize="words" enterkeyhint="search"
                    placeholder="@Loc.T("pane.search.placeholder")" value="@_query" @oninput="OnInput" @onkeydown="OnKey" />
         </div>
     </div>
@@ -45,10 +45,7 @@
     </div>
 
     <p class="q-status @(_errors.Count > 0 ? "err" : "")" role="status" aria-live="polite">
-        @if (_searching) { @Loc.T("search.searching") }
-        else { @_status }
-        @foreach (var e in _errors) { <text>
-@e</text> }
+        @(_searching ? Loc.T("search.searching") : string.Join("\n", _errors.Prepend(_status).Where(line => line.Length > 0)))
     </p>
 
     @if (_results.Count > 0)
@@ -82,7 +79,7 @@
 
     @if (_offerNoLink && _query.Trim().Length > 0)
     {
-        <button type="button" class="q-btn wide" @onclick="AddWithoutLink">@Loc.F("search.add_without_link", _query.Trim())</button>
+        <button type="button" class="q-btn wide" @onclick="AddWithoutLink">@Loc.F("search.add_without_link", QueueView.Clip(_query.Trim()))</button>
     }
 
     <details class="q-quick" open="@_needsKeys">
@@ -119,7 +116,7 @@
         _needsKeys = !Queue.Settings.AnyCatalogConfigured;
         if (Prefill is { Length: > 0 } q && q.Trim().Length > 0)
         {
-            _query = q.Trim().Length > 200 ? q.Trim()[..200] : q.Trim();
+            _query = q.Trim().Length > 2000 ? q.Trim()[..2000] : q.Trim();
             _prefillPending = true;   // searched once the page is live: OnInitializedAsync also runs while the server draws the page
         }
     }
@@ -201,9 +198,8 @@
         _errors = outcome.Errors.ToList();
         _resultsFor = raw;
         _selected = outcome.Confident ? 0 : -1;
-        _status = outcome.NeedsKeys ? "" : _results.Count == 0 ? Loc.T("search.none")
-            : outcome.Confident ? (_results[0].CanAdd ? Loc.T("search.press_enter") : Loc.T("search.already")) : Loc.T("search.no_close");
-        _offerNoLink = outcome.NeedsKeys || !outcome.Confident;
+        _status = outcome.NeedsKeys ? "" : CatalogSearch.Status(_results, outcome.Confident, outcome.FromLink);
+        _offerNoLink = outcome.OfferWithoutLink;
     }
 
     private void AddResult(AlbumResult r)

@@ -19,6 +19,9 @@ public sealed class AlbumResult
     public AlbumMatch? Tidal { get; private set; }
     public double Score { get; private set; }
 
+    /// <summary>The edition of a pasted link, whose cover the row shows.</summary>
+    public AlbumMatch? Pasted { get; init; }
+
     /// <summary>Set when this album is already saved: "In your queue" or "Listened".</summary>
     public string? QueueState { get; set; }
 
@@ -41,7 +44,7 @@ public sealed class AlbumResult
     /// <summary>The earliest year across services: closest to the original release.</summary>
     public int? Year => Versions.Select(v => v.Year).Where(y => y != null).Min();
 
-    public string? CoverUrl => Spotify?.CoverUrl ?? Tidal?.CoverUrl;
+    public string? CoverUrl => Pasted?.CoverUrl ?? Spotify?.CoverUrl ?? Tidal?.CoverUrl;
 
     public string Details
     {

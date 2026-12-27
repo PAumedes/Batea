@@ -106,6 +106,7 @@ public sealed partial class MainWindow : Window
         FillHelp();
         // The line under the search box shows only while it has something to say.
         SearchStatus.RegisterPropertyChangedCallback(TextBlock.TextProperty, (_, _) => UpdateSearchStatusPanel());
+        SearchErrors.RegisterPropertyChangedCallback(TextBlock.TextProperty, (_, _) => UpdateSearchStatusPanel());
         SearchProgress.RegisterPropertyChangedCallback(UIElement.VisibilityProperty, (_, _) => UpdateSearchStatusPanel());
         AddWithoutLink.RegisterPropertyChangedCallback(UIElement.VisibilityProperty, (_, _) => UpdateSearchStatusPanel());
         // The bar keeps its height from state to state while open; a new window size starts it over.
@@ -140,9 +141,14 @@ public sealed partial class MainWindow : Window
 
     // ───────────────────────── Window & layout ─────────────────────────
 
-    private void UpdateSearchStatusPanel() =>
-        SearchStatusPanel.Visibility = SearchStatus.Text.Length > 0 || SearchProgress.Visibility == Visibility.Visible
-            || AddWithoutLink.Visibility == Visibility.Visible ? Visibility.Visible : Visibility.Collapsed;
+    private void UpdateSearchStatusPanel()
+    {
+        SearchStatus.Visibility = SearchStatus.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        SearchErrors.Visibility = SearchErrors.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        SearchStatusPanel.Visibility = SearchStatus.Text.Length > 0 || SearchErrors.Text.Length > 0
+            || SearchProgress.Visibility == Visibility.Visible || AddWithoutLink.Visibility == Visibility.Visible
+            ? Visibility.Visible : Visibility.Collapsed;
+    }
 
     private void RestoreWindow()
     {
@@ -292,6 +298,29 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    /// <summary>A one-line box keeps only the first line of a paste, and a shared message has its link further down.</summary>
+    private async void OnSearchPaste(object sender, TextControlPasteEventArgs e)
+    {
+        try
+        {
+            var content = Clipboard.GetContent();
+            if (!content.Contains(StandardDataFormats.Text)) return;
+            // Every text paste is ours: whether it has line breaks is only known after the await, and by then
+            // the box would have pasted.
+            e.Handled = true;
+            var clipboard = await content.GetTextAsync();
+            // Read now, not before the await: the box may have changed meanwhile.
+            var start = SearchBox.SelectionStart;
+            var inserted = QueueView.Pasted(SearchBox.Text.Length, SearchBox.SelectionLength, clipboard, SearchBox.MaxLength);
+            SearchBox.SelectedText = inserted;   // not Text, which would drop what Ctrl+Z goes back to
+            SearchBox.Select(start + inserted.Length, 0);
+        }
+        catch (Exception ex)
+        {
+            SearchErrors.Text = Loc.F("search.unexpected", ex.Message);
+        }
+    }
+
     private void MoveSelection(int delta)
     {
         if (ResultsList.Items.Count == 0) return;
@@ -307,7 +336,8 @@ public sealed partial class MainWindow : Window
         if (raw.Length == 0) return;
         if (raw == _resultsQuery && SearchProgress.Visibility != Visibility.Visible) return;
 
-        if (!_settings.AnyCatalogConfigured)
+        // A link gets its own answer, which says whose keys it needs.
+        if (!_settings.AnyCatalogConfigured && AlbumLink.Parse(raw) == null)
         {
             _resultsQuery = raw;
             ShowResults([]);
@@ -323,25 +353,24 @@ public sealed partial class MainWindow : Window
         _resultsQuery = null;
         SearchProgress.Visibility = Visibility.Visible;
         SearchStatus.Text = Loc.T("search.searching");
+        SearchErrors.Text = "";
         AddWithoutLink.Visibility = Visibility.Collapsed;
 
         if (await CatalogSearch.RunAsync(_catalogs, _settings, raw, cts.Token) is not { } outcome) return;
-        var (results, errors, confident) = outcome;
+        var (results, errors, confident, fromLink) = outcome;
 
         SearchProgress.Visibility = Visibility.Collapsed;
-        _resultsQuery = raw;
+        // Left unanswered when the search failed, so that Enter asks again.
+        _resultsQuery = outcome.Failed ? null : raw;
         foreach (var r in results) r.QueueState = QueueStateOf(r);
         ShowResults(results);
 
         ResultsList.SelectedIndex = confident ? 0 : -1;
-        SearchStatus.Text = string.Join("\n", new[]
-        {
-            results.Count == 0 ? Loc.T("search.none")
-                : confident ? (results[0].CanAdd ? Loc.T("search.press_enter") : Loc.T("search.already"))
-                : Loc.T("search.no_close"),
-        }.Concat(errors));
+        SearchStatus.Text = CatalogSearch.Status(results, confident, fromLink);
+        SearchErrors.Text = string.Join("\n", errors);
+        if (errors.Count > 0) Announce(SearchErrors, SearchErrors.Text, "QueueifySearch");
 
-        if (!confident) ShowAddWithoutLink(raw);
+        if (!confident && !fromLink) ShowAddWithoutLink(raw);
     }
 
     private void ShowResults(List<AlbumResult> results)
@@ -350,6 +379,7 @@ public sealed partial class MainWindow : Window
         bool any = results.Count > 0;
         ResultsList.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
         SearchTips.Visibility = any || SearchBox.Text.Trim().Length > 0 ? Visibility.Collapsed : Visibility.Visible;
+        SearchErrors.Text = "";
         if (!any)
         {
             SearchStatus.Text = "";
@@ -359,7 +389,7 @@ public sealed partial class MainWindow : Window
 
     private void ShowAddWithoutLink(string raw)
     {
-        AddWithoutLink.Content = Loc.F("search.add_without_link", raw);
+        AddWithoutLink.Content = Loc.F("search.add_without_link", QueueView.Clip(raw));
         AddWithoutLink.Visibility = Visibility.Visible;
     }
 

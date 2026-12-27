@@ -101,6 +101,33 @@ public class QueueViewTests
     [InlineData("   ")]
     public void ParseTyped_NothingTyped_IsNull(string typed) => Assert.Null(QueueView.ParseTyped(typed));
 
+    [Theory]
+    [InlineData("https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy")]
+    [InlineData("mirá https://tidal.com/browse/track/123")]
+    [InlineData("https://spotify.link/abc")]
+    public void ParseTyped_ALinkIsNeverSavedAsText(string typed) => Assert.Null(QueueView.ParseTyped(typed));
+
+    [Fact]
+    public void ParseTyped_KeepsNoMoreThanIsSearched() =>
+        Assert.Equal(new string('a', 500), QueueView.ParseTyped(new string('a', 2000))!.Album);
+
+    [Theory]
+    [InlineData(0, 0, "Mirá\r\nhttps://x", 100, "Mirá https://x")]
+    [InlineData(0, 0, "a\nb\rc", 100, "a b c")]
+    [InlineData(9, 0, "as it is", 100, "as it is")]
+    [InlineData(4, 0, "cdcd", 6, "cd")]      // only what fits
+    [InlineData(4, 3, "cdcd", 4, "cdc")]     // the selection makes room
+    [InlineData(2, 0, "c🎵", 4, "c")]        // never half a character
+    public void Pasted_IsOneLineThatFits(int boxLength, int selected, string clipboard, int max, string inserted) =>
+        Assert.Equal(inserted, QueueView.Pasted(boxLength, selected, clipboard, max));
+
+    [Fact]
+    public void Clip_DoesNotCutACharacterInHalf()
+    {
+        Assert.Equal("short", QueueView.Clip("short"));
+        Assert.Equal(new string('a', 499), QueueView.Clip(new string('a', 499) + "🎵 and more"));
+    }
+
     [Fact]
     public void FindSaved_RecognisesAnAlbumByLinkOrByName()
     {

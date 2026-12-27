@@ -191,7 +191,7 @@ html body a.q-navitem.active { color: var(--q-violet-text); }
 .q-btn.danger { background: var(--q-danger); border-color: var(--q-danger); color: light-dark(#fff, #14111B); }
 .q-btn.quiet { background: transparent; border-color: transparent; }
 .q-btn.quiet:hover { background: var(--q-sleeve-2); }
-.q-btn.wide { width: 100%; min-height: 48px; }
+.q-btn.wide { width: 100%; min-height: 48px; white-space: normal; overflow-wrap: anywhere; }
 .q-btn.icon { padding: 0; width: 40px; }
 .q-btn[disabled], .q-btn[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
 .q-linkbtn { background: none; border: 0; padding: 0; color: var(--q-violet-text); text-decoration: underline; cursor: pointer; font: inherit; }

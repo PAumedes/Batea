@@ -164,6 +164,32 @@ $unnamed = All | Where-Object {
 }
 Check (@($unnamed).Count -eq 0) "all visible buttons have names ($(@($unnamed).Count) unnamed: $((@($unnamed) | ForEach-Object { $_.Current.AutomationId }) -join ', '))"
 
+# ── A pasted album link (no API keys yet: nothing is asked) ──
+SetText (Find 'Find an album' 'Edit') 'https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy'
+Check ($null -ne (Wait-Find "*That's a Spotify link*" 'Text')) 'a pasted link says which keys it needs'
+Check ($null -eq (Find 'Add *without a link' 'Hyperlink')) 'a link is never offered as an album typed by hand'
+
+# A shared message has the link on its second line: pasting it must not drop that line.
+# (Replaces the clipboard's content, as the photo checks below do.)
+$box = Find 'Find an album' 'Edit'
+SetText $box ''
+[System.Windows.Forms.Clipboard]::SetText("Mirá este disco`r`nhttps://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy")
+$box.SetFocus(); Start-Sleep -Milliseconds 300
+[System.Windows.Forms.SendKeys]::SendWait('^v')
+Check ($null -ne (Wait-Find "*That's a Spotify link*" 'Text')) 'a link on the second line of a pasted message is read'
+$value = $box.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
+Check ($value -like 'Mirá este disco https://open.spotify.com/*') "the pasted lines are joined: $value"
+
+# The app does the pasting itself, so Ctrl+Z has to keep working on an ordinary line.
+SetText $box ''
+[System.Windows.Forms.Clipboard]::SetText('Signos')
+$box.SetFocus(); Start-Sleep -Milliseconds 300
+[System.Windows.Forms.SendKeys]::SendWait('^v'); Start-Sleep -Milliseconds 800
+$pasted = $box.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
+[System.Windows.Forms.SendKeys]::SendWait('^z'); Start-Sleep -Milliseconds 800
+$undone = $box.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
+Check ($pasted -eq 'Signos' -and $undone -eq '') "Ctrl+Z undoes a paste (pasted '$pasted', then '$undone')"
+
 # ── Add an album (no API keys yet: add without a link) ──
 SetText (Find 'Find an album' 'Edit') 'Charly Garcia - Clics Modernos 1983'
 Start-Sleep 2

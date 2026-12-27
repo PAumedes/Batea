@@ -33,13 +33,32 @@ public static class QueueView
         static DateTime Added(BacklogItem i) => LocalDates.Utc(i.AddedAt);
     }
 
+    private const int SearchedLength = 500;
+
+    /// <summary>
+    /// What is searched or saved of typed text that is no link. The boxes hold more, so that a long shared
+    /// message keeps its whole link: a Tidal id cut short is another album's.
+    /// </summary>
+    public static string Clip(string typed) => Clip(typed, SearchedLength);
+
+    private static string Clip(string s, int length) => s.Length <= length ? s
+        : s[..(length > 0 && char.IsHighSurrogate(s[length - 1]) ? length - 1 : length)];
+
+    /// <summary>
+    /// What a paste puts into a one-line box, which by itself keeps only the first line: the lines joined
+    /// with spaces, as much as fits once the selection is gone.
+    /// </summary>
+    public static string Pasted(int boxLength, int selectionLength, string clipboard, int maxLength) =>
+        Clip(clipboard.ReplaceLineEndings(" "), Math.Max(maxLength - (boxLength - selectionLength), 0));
+
     /// <summary>
     /// What "Add without a link" saves from the typed line: "Artist - Album 1999" is split, anything
-    /// else is kept whole as the album. Null when nothing was typed.
+    /// else is kept whole as the album. Null when nothing was typed, or a link: that is not a name.
     /// </summary>
     public static TypedAlbum? ParseTyped(string typed)
     {
-        var (text, year) = Matcher.ExtractYear(typed.Trim());
+        if (AlbumLink.Parse(typed) != null) return null;
+        var (text, year) = Matcher.ExtractYear(Clip(typed.Trim()));
         if (text.Length == 0) return null;
         var parts = text.Split([" - ", " – ", " — "], 2, StringSplitOptions.TrimEntries);
         return parts.Length == 2 ? new(parts[0], parts[1], year) : new("", text, year);
