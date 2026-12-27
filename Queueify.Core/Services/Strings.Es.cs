@@ -41,7 +41,7 @@ public static partial class Loc
         ["pane.search"] = "Buscar un álbum",
         ["pane.search.placeholder"] = "Artista y álbum, p. ej. Charly García Clics Modernos",
         ["pane.how"] = "Cómo funciona",
-        ["pane.how.1a"] = "Escribí lo que dice la revista y apretá ",
+        ["pane.how.1a"] = "Escribí lo que dice la revista, o pegá el enlace de un álbum, y apretá ",
         ["pane.how.2a"] = "Se resalta la mejor coincidencia de Spotify y Tidal. Apretá ",
         ["pane.how.2b"] = " otra vez para agregarla.",
         ["pane.how.3"] = "Cuando lo escuchaste, marcá el círculo al lado del álbum. ¿Fiaca de escribir? Soltá una foto de la página en la ventana.",
@@ -284,7 +284,7 @@ public static partial class Loc
 
         // ── Ayuda, Acerca de, atajos, recorrido ──
         ["help.guide"] = "Guía rápida",
-        ["help.guide.1"] = "1.  Escribí el artista y el álbum de la revista en “Buscar un álbum” y apretá Enter. Batea busca en Spotify y Tidal a la vez y resalta la mejor coincidencia; otro Enter lo agrega. El año puede estar corrido por uno.",
+        ["help.guide.1"] = "1.  Escribí el artista y el álbum de la revista en “Buscar un álbum” y apretá Enter. Batea busca en Spotify y Tidal a la vez y resalta la mejor coincidencia; otro Enter lo agrega. El año puede estar corrido por uno. Ahí también podés pegar el enlace de un álbum de Spotify o Tidal.",
         ["help.guide.2"] = "2.  Opcional: escribí una sola vez la revista y el número en “Revista”, debajo de la búsqueda; cada álbum que agregues recuerda de dónde salió.",
         ["help.guide.3"] = "3.  Cuando quieras escuchar, apretá Escuchar (o hacé doble clic en el álbum) y se abre en Tidal o Spotify. Elegí cuál en Configuración.",
         ["help.guide.4"] = "4.  Marcá el círculo cuando lo hayas escuchado. Pasa a Escuchados, donde le podés poner estrellas. ¿Te arrepentiste? Todo se puede deshacer.",
@@ -383,7 +383,7 @@ public static partial class Loc
         ["web.reconnect.paused"] = "El servidor pausó la sesión.",
         ["web.reconnect.resume"] = "Reanudar",
         ["web.queue.stars"] = "{0} estrellas",
-        ["web.add.summary"] = "¿Te recomendaron un álbum? Escribilo como lo oíste.",
+        ["web.add.summary"] = "¿Te recomendaron un álbum? Escribilo como lo oíste, o pegá su enlace de Spotify o Tidal.",
         ["web.add.keys_link"] = "Abrir Configuración",
         ["web.add.quick"] = "Agregar a mano",
         ["web.add.artist"] = "Artista",

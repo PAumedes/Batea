@@ -40,7 +40,7 @@ public static partial class Loc
         ["pane.search"] = "Find an album",
         ["pane.search.placeholder"] = "Artist and album, e.g. Charly García Clics Modernos",
         ["pane.how"] = "How it works",
-        ["pane.how.1a"] = "Type what the magazine says and press ",
+        ["pane.how.1a"] = "Type what the magazine says, or paste an album link, and press ",
         ["pane.how.2a"] = "The best match from Spotify and Tidal is highlighted. Press ",
         ["pane.how.2b"] = " again to add it.",
         ["pane.how.3"] = "When you've listened, tick the circle next to the album. Too lazy to type? Drop a photo of the page into the window.",
@@ -283,7 +283,7 @@ public static partial class Loc
 
         // ── Help, About, shortcuts, tour ──
         ["help.guide"] = "Quick guide",
-        ["help.guide.1"] = "1.  Type the artist and album from the magazine in “Find an album” and press Enter. Batea searches Spotify and Tidal together and highlights the best match; Enter again adds it. The year can be off by one.",
+        ["help.guide.1"] = "1.  Type the artist and album from the magazine in “Find an album” and press Enter. Batea searches Spotify and Tidal together and highlights the best match; Enter again adds it. The year can be off by one. You can also paste a Spotify or Tidal album link there.",
         ["help.guide.2"] = "2.  Optional: write the magazine and issue in “Magazine”, under the search, once; every album you add remembers where it came from.",
         ["help.guide.3"] = "3.  When you want to listen, press Play (or double-click the album) and it opens in Tidal or Spotify. Choose which one in Settings.",
         ["help.guide.4"] = "4.  Tick the circle when you've heard it. It moves to Listened, where you can give it stars. Changed your mind? Every action has Undo.",
@@ -382,7 +382,7 @@ public static partial class Loc
         ["web.reconnect.paused"] = "The session was paused by the server.",
         ["web.reconnect.resume"] = "Resume",
         ["web.queue.stars"] = "{0} stars",
-        ["web.add.summary"] = "Someone recommended an album? Type it as you heard it.",
+        ["web.add.summary"] = "Someone recommended an album? Type it as you heard it, or paste its Spotify or Tidal link.",
         ["web.add.keys_link"] = "Open Settings",
         ["web.add.quick"] = "Add by hand",
         ["web.add.artist"] = "Artist",
