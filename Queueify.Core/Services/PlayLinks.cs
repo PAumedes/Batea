@@ -16,20 +16,15 @@ public static class PlayLinks
     /// one has it. Ids come from catalogs and from sync, so anything that isn't a plain token is refused
     /// rather than put into a link.
     /// </summary>
-    public static PlayLink? Of(BacklogItem item, MusicService preferred)
-    {
-        var order = preferred == MusicService.Spotify
-            ? new[] { MusicService.Spotify, MusicService.Tidal }
-            : new[] { MusicService.Tidal, MusicService.Spotify };
-        foreach (var service in order)
-            if (Only(item, service) is { } link) return link;
-        return null;
-    }
+    public static PlayLink? Of(BacklogItem item, MusicService preferred) => Enum.GetValues<MusicService>()
+        .OrderBy(s => s != preferred)
+        .Select(s => Only(item, s))
+        .FirstOrDefault(link => link != null);
 
     /// <summary>The link on exactly this service, or null when the album isn't there or its id is not a plain token.</summary>
     public static PlayLink? Only(BacklogItem item, MusicService service)
     {
-        var id = service == MusicService.Spotify ? item.SpotifyId : item.TidalId;
+        var id = item.IdFor(service);
         return IsPlainId(id) ? For(service, id!) : null;
     }
 

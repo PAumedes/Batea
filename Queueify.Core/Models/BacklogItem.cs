@@ -43,14 +43,19 @@ public sealed class BacklogItem : INotifyPropertyChanged
     /// <summary>Which app the Play button opens when an album is on both services.</summary>
     public static MusicService Preferred { get; set; } = MusicService.Tidal;
 
+    /// <summary>The album's id on a service, empty or null when it has none there.</summary>
+    public string? IdFor(MusicService service) => service == MusicService.Spotify ? SpotifyId : TidalId;
+
     public bool HasSpotify => !string.IsNullOrEmpty(SpotifyId);
     public bool HasTidal => !string.IsNullOrEmpty(TidalId);
     public bool IsListened => ListenedAt != null;
     public bool IsPending => ListenedAt == null;
 
-    public MusicService? PlayService => Preferred == MusicService.Tidal
-        ? (HasTidal ? MusicService.Tidal : HasSpotify ? MusicService.Spotify : null)
-        : (HasSpotify ? MusicService.Spotify : HasTidal ? MusicService.Tidal : null);
+    public MusicService? PlayService => Enum.GetValues<MusicService>()
+        .Where(s => !string.IsNullOrEmpty(IdFor(s)))
+        .OrderBy(s => s != Preferred)
+        .Select(s => (MusicService?)s)
+        .FirstOrDefault();
 
     public bool CanPlay => PlayService != null;
     public string PlayLabel => PlayService?.ToString() ?? Services.Loc.T("item.no_link");
