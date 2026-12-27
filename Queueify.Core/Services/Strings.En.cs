@@ -61,9 +61,9 @@ public static partial class Loc
         ["search.state.queued"] = "In your queue",
         ["search.already_saved"] = "“{0}” is already saved ({1}).",
         ["link.no_keys"] = "That's a {0} link. Add your {0} keys in Settings to read it.",
-        ["link.not_found"] = "That album doesn't exist on {0}, or it isn't available in your country.",
-        ["link.not_album"] = "That link isn't an album. Paste the album's link.",
-        ["link.short"] = "Short links can't be read. Open it and copy the album's address.",
+        ["link.not_found"] = "{0} doesn't have that album in the country chosen in Settings. Type the artist and album to search for it.",
+        ["link.not_album"] = "That link isn't an album. Open the album, copy its link and paste it here.",
+        ["link.short"] = "Short links can't be read. Open this one in your browser and copy the album's address, which starts with open.spotify.com.",
         ["result.add"] = "Add",
         ["result.add.name"] = "Add to your queue",
         ["result.add.tip"] = "Add to your queue (Enter)",
@@ -283,7 +283,7 @@ public static partial class Loc
 
         // ── Help, About, shortcuts, tour ──
         ["help.guide"] = "Quick guide",
-        ["help.guide.1"] = "1.  Type the artist and album from the magazine in “Find an album” and press Enter. Batea searches Spotify and Tidal together and highlights the best match; Enter again adds it. The year can be off by one. You can also paste a Spotify or Tidal album link there.",
+        ["help.guide.1"] = "1.  Type the artist and album from the magazine in “Find an album” (or paste a Spotify or Tidal album link) and press Enter. Batea searches Spotify and Tidal together and highlights the best match; Enter again adds it. The year can be off by one.",
         ["help.guide.2"] = "2.  Optional: write the magazine and issue in “Magazine”, under the search, once; every album you add remembers where it came from.",
         ["help.guide.3"] = "3.  When you want to listen, press Play (or double-click the album) and it opens in Tidal or Spotify. Choose which one in Settings.",
         ["help.guide.4"] = "4.  Tick the circle when you've heard it. It moves to Listened, where you can give it stars. Changed your mind? Every action has Undo.",
