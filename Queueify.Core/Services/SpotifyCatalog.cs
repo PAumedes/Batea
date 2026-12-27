@@ -45,9 +45,23 @@ public sealed class SpotifyCatalog(HttpClient http) : ICatalog
 
             using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync(ct));
             var album = ParseAlbum(doc.RootElement, id);
-            return album.Title.Length > 0 ? album : null;   // a withdrawn album comes back nameless
+            // A withdrawn album comes back nameless.
+            return album.Title.Length > 0 && PlayableThere(doc.RootElement) ? album : null;
         }
         catch (Exception e) when (CatalogAnswer.Unreadable(e)) { throw CatalogAnswer.Error(e); }
+    }
+
+    /// <summary>
+    /// Asked with a market, an album that can't be played there may still be answered: marked as restricted,
+    /// or with none of its tracks playable.
+    /// </summary>
+    private static bool PlayableThere(JsonElement album)
+    {
+        if (album.TryGetProperty("restrictions", out var r) && r.TryGetProperty("reason", out var why) && why.GetString() == "market")
+            return false;
+        if (!album.TryGetProperty("tracks", out var tracks)) return true;
+        var items = tracks.GetProperty("items").EnumerateArray().ToList();
+        return items.Count == 0 || !items.All(t => t.TryGetProperty("is_playable", out var p) && p.ValueKind == JsonValueKind.False);
     }
 
     private async Task<HttpResponseMessage> GetAsync(AppSettings s, string url, CancellationToken ct)

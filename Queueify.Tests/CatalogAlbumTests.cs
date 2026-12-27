@@ -87,6 +87,16 @@ public class CatalogAlbumTests
         Assert.Equal(Loc.F("catalog.error", "Tidal", 404, "nope"), ex.Message);
     }
 
+    // Spotify can answer for an album the country can't play.
+    [Theory]
+    [InlineData("""{"name":"x","artists":[],"restrictions":{"reason":"market"}}""", false)]
+    [InlineData("""{"name":"x","artists":[],"tracks":{"items":[{"is_playable":false},{"is_playable":false}]}}""", false)]
+    [InlineData("""{"name":"x","artists":[],"tracks":{"items":[{"is_playable":false},{"is_playable":true}]}}""", true)]
+    [InlineData("""{"name":"x","artists":[],"tracks":{"items":[{}]}}""", true)]
+    [InlineData("""{"name":"x","artists":[],"tracks":{"items":[]},"restrictions":{"reason":"explicit"}}""", true)]
+    public async Task The_country_decides_whether_Spotify_has_the_album(string body, bool there) =>
+        Assert.Equal(there, await Spotify(new FakeApi(HttpStatusCode.OK, body)) != null);
+
     [Theory]
     [InlineData(HttpStatusCode.Unauthorized, "tidal.refused")]
     [InlineData(HttpStatusCode.TooManyRequests, "catalog.rate_limited")]
