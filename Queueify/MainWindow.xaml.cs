@@ -356,7 +356,7 @@ public sealed partial class MainWindow : Window
         }
 
         List<AlbumResult> Combine() => Matcher.Combine(
-            found.Where(m => m.Service == MusicService.Spotify), found.Where(m => m.Service == MusicService.Tidal), raw);
+            found.OrderBy(m => m.Service), raw); // equal scores: Spotify's first
 
         SearchProgress.Visibility = Visibility.Collapsed;
         _resultsQuery = raw;

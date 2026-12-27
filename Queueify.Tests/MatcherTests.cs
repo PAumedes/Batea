@@ -12,7 +12,7 @@ public class MatcherTests
         new() { Service = MusicService.Tidal, Id = "t:" + title, Title = title, Artists = [artist], Year = year, AlbumType = "ALBUM" };
 
     private static List<AlbumResult> Search(string raw, AlbumMatch[] spotify, AlbumMatch[] tidal) =>
-        Matcher.Combine(spotify, tidal, raw);
+        Matcher.Combine([.. spotify, .. tidal], raw);
 
     [Theory]
     [InlineData("Prince 1999", "1999", "Prince", 1982)]
