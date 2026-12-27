@@ -85,7 +85,7 @@ redirects that address to the `PAumedes/Batea` repository once it is renamed, an
 asset and cannot follow: they have to download the new exe by hand.
 
 The repository must stay named exactly `PAumedes/Batea` (same capitals, the updater compares the address exactly).
-Rename it before publishing a release from it. Never create another repository called Queueify: GitHub would stop
+Never create another repository called Queueify: GitHub would stop
 redirecting the old address, which 1.5.3 and older ask.
 
 Renamed versions keep the process name `Queueify.exe` (`AssemblyName` in `Queueify\Queueify.csproj`, also

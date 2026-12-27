@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to Queueify. Versions follow [Semantic Versioning](https://semver.org/).
+All notable changes to Batea, called Queueify until version 1.5.3. Versions follow [Semantic Versioning](https://semver.org/).
 
 Each release section is written by `tools\release.ps1` from the
 [Conventional Commits](https://www.conventionalcommits.org/) since the previous tag. Don't edit released

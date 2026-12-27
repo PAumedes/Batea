@@ -96,11 +96,34 @@ docker run -d --name batea --restart unless-stopped -p 127.0.0.1:8080:8080 -v ba
 The image runs as a non-root user, keeps everything in the `/data` volume, includes tesseract with Spanish and
 English, and has a `HEALTHCHECK` on `/healthz`. Put a reverse proxy (Caddy, nginx, Traefik) in front for TLS
 and set `KnownProxies` to the address the proxy connects from (check the container network; `172.17.0.1` is the
-usual bridge gateway when the proxy runs on the host). Back up with
-`docker run --rm -v batea-data:/data -v "$PWD":/b busybox tar czf /b/batea.tgz /data`
-after stopping the container. On a server upgraded from Queueify, write your old volume name (`queueify-data` in
-the earlier guide) instead of `batea-data`. (The Dockerfile has not been built in the repository's CI; build it
-once before relying on it.)
+usual bridge gateway when the proxy runs on the host).
+
+**Back up** with the container stopped, from the folder where the archive should go:
+
+```sh
+docker run --rm -v batea-data:/data -v "$PWD":/b busybox tar czf /b/batea.tgz /data
+```
+
+On a server upgraded from Queueify, write your old volume name (`queueify-data` in the earlier guide) instead of
+`batea-data`. (The Dockerfile has not been built in the repository's CI; build it once before relying on it.)
+
+**Restore** from `batea.tgz`, which must be in the current folder. It replaces everything in the volume, so first
+save the current data with the backup command above under another archive name. Then:
+
+1. Stop the container: `docker stop batea`.
+2. Test the archive, then replace the volume's contents with it. If the archive cannot be read, nothing is deleted:
+
+```sh
+docker run --rm -v batea-data:/data -v "$PWD":/b busybox sh -c 'tar tzf /b/batea.tgz >/dev/null && rm -rf /data/* && tar xzf /b/batea.tgz -C /'
+```
+
+3. Start the container again: `docker start batea`.
+
+Use your own volume and container names in these commands too. The server keeps no hidden files in the data folder
+(its names are plain: the user folders, `keys`, `tessdata`, `identity.db` and `owner-exists`), so `/data/*` covers
+all of it.
+
+Without Docker: stop the service, put the saved data folder back in place of the current one, and start the service.
 
 Always build with `--pull`, also when you rebuild: otherwise Docker can reuse a cached .NET base image that lacks
 security fixes. To update, run these, then your own `docker run` command again, with the same `-v`. On a server
