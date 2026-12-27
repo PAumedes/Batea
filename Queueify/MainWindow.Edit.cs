@@ -34,7 +34,7 @@ public sealed partial class MainWindow
         }
         catch (Exception ex)
         {
-            ShowToast(Loc.F("sync.err.other", ex.Message), severity: InfoBarSeverity.Warning);
+            ShowToast(Loc.F("error.open", ex.Message), severity: InfoBarSeverity.Warning);
         }
     }
 
@@ -45,7 +45,7 @@ public sealed partial class MainWindow
         if (_store.FindByUid(uid) is not { Deleted: false } stored)
         {
             ReloadQueue();
-            ShowToast(Loc.F("edit.gone", name), severity: InfoBarSeverity.Informational);
+            ShowToast(Loc.F("edit.already_gone", name), severity: InfoBarSeverity.Informational);
             return;
         }
 
@@ -99,14 +99,23 @@ public sealed partial class MainWindow
         foreach (var part in new UIElement[]
         {
             artist, album, Row(year, magazine, new GridLength(96), star), Row(linked, unlink, star, GridLength.Auto),
-            Row(find, search, star, GridLength.Auto), progress, status, errors, choices, problem,
+            Row(find, search, star, GridLength.Auto), progress, status, errors, choices,
         })
             panel.Children.Add(part);
+
+        // Why Save is off stays under the scrolling part, where it is always in sight.
+        var content = new Grid { RowSpacing = 10 };
+        content.RowDefinitions.Add(new RowDefinition { Height = star });
+        content.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        var scroller = new ScrollViewer { Content = panel, MaxHeight = 560 };
+        Grid.SetRow(problem, 1);
+        content.Children.Add(scroller);
+        content.Children.Add(problem);
 
         var dialog = new ContentDialog
         {
             Title = Loc.T("edit.title"),
-            Content = new ScrollViewer { Content = panel, MaxHeight = 560 },
+            Content = content,
             PrimaryButtonText = Loc.T("edit.save"),
             CloseButtonText = Loc.T("dialog.cancel"),
             DefaultButton = ContentDialogButton.Primary,
@@ -121,11 +130,12 @@ public sealed partial class MainWindow
             problem.Message = why ?? "";
             problem.IsOpen = why != null;
         }
+        bool yearLeft = false;
         void Validate()
         {
-            var why = Read().Problem;
-            dialog.IsPrimaryButtonEnabled = why == null;
-            Refuse(why);
+            var fields = Read();
+            dialog.IsPrimaryButtonEnabled = fields.Problem == null;
+            Refuse(fields.ProblemToShow(yearLeft));
         }
         void ShowLinks()
         {
@@ -149,7 +159,17 @@ public sealed partial class MainWindow
         var opened = Read();
         find.Text = opened.Query;
 
-        foreach (var box in new[] { artist, album, year, magazine }) box.TextChanged += (_, _) => Validate();
+        foreach (var box in new[] { artist, album, magazine }) box.TextChanged += (_, _) => Validate();
+        year.TextChanged += (_, _) =>
+        {
+            yearLeft = false;
+            Validate();
+        };
+        year.LostFocus += (_, _) =>
+        {
+            yearLeft = true;
+            Validate();
+        };
         unlink.Click += (_, _) =>
         {
             links = default;
@@ -157,6 +177,19 @@ public sealed partial class MainWindow
             Say(links.Label);
             find.Focus(FocusState.Programmatic);
         };
+
+        // False when the album is saved as another one, and nothing was filled.
+        bool Choose(AlbumResult r)
+        {
+            if (!r.CanAdd)
+            {
+                Say(Loc.F("search.already_saved", r.Title, r.QueueState!));
+                return false;
+            }
+            Fill(Read().Choosing(r));
+            Say(Loc.F("edit.filled", r.Title));
+            return true;
+        }
 
         CancellationTokenSource? cts = null;
         async Task FindAsync()
@@ -181,7 +214,8 @@ public sealed partial class MainWindow
                 if (await CatalogSearch.RunAsync(_catalogs, _settings, raw, mine.Token) is not { } outcome || mine.IsCancellationRequested) return;
                 AlbumEdit.Mark(outcome.Results, _store.LoadAll(), uid);
                 choices.ItemsSource = Items(outcome.Results);
-                Say(AlbumEdit.Status(outcome.Results, outcome.FromLink));
+                if (AlbumEdit.Linked(outcome.Results) is { } pasted) Choose(pasted);
+                else Say(AlbumEdit.Status(outcome.Results, outcome.FromLink));
                 errors.Message = string.Join("\n", outcome.Errors);
                 errors.IsOpen = outcome.Errors.Count > 0;
                 if (errors.IsOpen) Announce(errors, errors.Message, "QueueifyEdit");
@@ -212,17 +246,12 @@ public sealed partial class MainWindow
         };
         choices.ItemClick += (_, args) =>
         {
-            if (args.ClickedItem is not AlbumResult r) return;
-            if (!r.CanAdd)
-            {
-                Say(Loc.F("search.already_saved", r.Title, r.QueueState!));
-                return;
-            }
-            Fill(Read().Choosing(r));
+            if (args.ClickedItem is not AlbumResult r || !Choose(r)) return;
             choices.ItemsSource = null;
-            Say(Loc.F("edit.filled", r.Title));
-            // Back to the top: the filled fields are there to check, and Enter saves them.
+            // Back to the top: the filled fields are there to check, and Enter saves them. The emptied list
+            // may never report that the focus left it, so Enter is given back to Save here.
             artist.Focus(FocusState.Programmatic);
+            dialog.DefaultButton = ContentDialogButton.Primary;
         };
 
         AlbumEditResult? saved = null;
@@ -242,7 +271,7 @@ public sealed partial class MainWindow
             }
             catch (Exception ex)
             {
-                Refuse(Loc.F("sync.err.disk", ex.Message));
+                Refuse(Loc.F("error.save", ex.Message));
             }
             args.Cancel = true;
             Announce(problem, problem.Message, "QueueifyEdit");

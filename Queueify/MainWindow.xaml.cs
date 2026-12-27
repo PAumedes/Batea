@@ -749,7 +749,9 @@ public sealed partial class MainWindow : Window
             button.Click += (_, _) =>
             {
                 Toast.IsOpen = false;
-                undo();
+                // Most actions are an Undo that writes to disk: a failure is shown, not left to crash the app.
+                try { undo(); }
+                catch (Exception ex) { ShowToast(Loc.F("error.save", ex.Message), severity: InfoBarSeverity.Warning); }
             };
             Toast.ActionButton = button;
         }
