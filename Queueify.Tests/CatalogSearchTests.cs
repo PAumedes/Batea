@@ -119,6 +119,23 @@ public class CatalogSearchTests
     }
 
     [Fact]
+    public async Task A_search_cancelled_during_the_year_retry_returns_nothing()
+    {
+        using var cts = new CancellationTokenSource();
+        var catalog = new Fake(MusicService.Spotify)
+        {
+            Answer = (q, _) =>
+            {
+                if (q == "Prince 1999") cts.Cancel(); // the answer still arrives, too late
+                return Task.FromResult<List<AlbumMatch>>([]);
+            },
+        };
+
+        Assert.Null(await CatalogSearch.RunAsync([catalog], new AppSettings(), "Prince 1999", cts.Token));
+        Assert.Equal(2, catalog.Asked.Count);
+    }
+
+    [Fact]
     public async Task A_number_that_may_be_the_title_is_searched_again_with_it()
     {
         var catalog = new Fake(MusicService.Spotify)
