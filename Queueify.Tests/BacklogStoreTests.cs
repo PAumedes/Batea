@@ -52,6 +52,38 @@ public sealed class BacklogStoreTests : IDisposable
     }
 
     [Fact]
+    public void Modify_HoldsTheWriteLock_FromTheReadToTheWrite()
+    {
+        var store = new BacklogStore(DbPath);
+        var item = Album("Clics Modernos");
+        store.Insert(item);
+
+        store.Modify(item.Uid, (current, _) =>
+        {
+            using var other = new SqliteConnection($"Data Source={DbPath};Default Timeout=1;Pooling=False");
+            other.Open();
+            using var write = other.CreateCommand();
+            write.CommandText = "UPDATE items SET year = 1999";
+            Assert.Throws<SqliteException>(() => write.ExecuteNonQuery());
+            current.Year = 1984;
+            return true;
+        });
+
+        Assert.Equal(1984, store.FindByUid(item.Uid)!.Year);
+    }
+
+    [Fact]
+    public void Modify_OfADeletedAlbum_AsksNothing()
+    {
+        var store = new BacklogStore(DbPath);
+        var item = Album("Clics Modernos");
+        store.Insert(item);
+        store.Delete(item);
+
+        Assert.False(store.Modify(item.Uid, (_, _) => throw new InvalidOperationException("asked")));
+    }
+
+    [Fact]
     public void Restore_BringsBackAnAlbumEvenAfterTheDeletionWasUploaded()
     {
         var store = new BacklogStore(DbPath);

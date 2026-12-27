@@ -30,6 +30,13 @@ public sealed record AlbumFields(string Artist, string Album, string Year, strin
         : Year.Trim().Length > 0 && ParsedYear == null ? Loc.F("edit.bad_year", AlbumYear.Min, AlbumYear.Max)
         : null;
 
+    /// <summary>
+    /// <see cref="Problem"/> as the dialog says it: a year still being typed is not complained about until
+    /// it has its four digits or the box is left.
+    /// </summary>
+    public string? ProblemToShow(bool yearLeft) =>
+        !yearLeft && Album.Trim().Length > 0 && Year.Trim().Length < 4 ? null : Problem;
+
     public int? ParsedYear =>
         int.TryParse(Year.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var year) ? AlbumYear.OrNull(year) : null;
 
@@ -41,7 +48,7 @@ public sealed record AlbumFields(string Artist, string Album, string Year, strin
     {
         Artist = result.Artist,
         Album = result.Title,
-        Year = result.Year?.ToString(CultureInfo.InvariantCulture) ?? "",
+        Year = AlbumYear.OrNull(result.Year)?.ToString(CultureInfo.InvariantCulture) ?? "",
         Links = new(result.CoverUrl, result.Spotify?.Id, result.Tidal?.Id),
     };
 }
@@ -59,6 +66,9 @@ public static class AlbumEdit
     public static string Status(IReadOnlyList<AlbumResult> results, bool fromLink) =>
         results.Count > 0 ? Loc.T("edit.pick") : fromLink ? "" : Loc.T("search.none");
 
+    /// <summary>The album of a pasted link: there is nothing to choose, so the dialog chooses it itself.</summary>
+    public static AlbumResult? Linked(IReadOnlyList<AlbumResult> results) => results.FirstOrDefault(r => r.Pasted != null);
+
     /// <summary>Says which results are saved as an album other than the one being edited.</summary>
     public static void Mark(IEnumerable<AlbumResult> results, IEnumerable<BacklogItem> all, string uid)
     {
@@ -68,68 +78,89 @@ public static class AlbumEdit
 
     /// <summary>
     /// Writes what the user changed, onto the album as stored now: <paramref name="opened"/> is what the dialog
-    /// showed at first and <paramref name="edited"/> what it shows on Save, so a change synced meanwhile to
-    /// another field stays. Nothing is written when there is nothing to change, so an idle Save doesn't win
-    /// over another PC's edit. <paramref name="edited"/> must have no <see cref="AlbumFields.Problem"/>.
+    /// showed at first and <paramref name="edited"/> what it shows on Save. Artist, album, year, cover and ids
+    /// describe one record, so a new link writes all of them; otherwise, and always for the magazine, only the
+    /// fields the user changed are written, and a change synced meanwhile to another one stays. Nothing is
+    /// written when there is nothing to change, so an idle Save doesn't win over another PC's edit.
+    /// <paramref name="edited"/> must have no <see cref="AlbumFields.Problem"/>.
     /// </summary>
     public static AlbumEditResult Save(BacklogStore store, string uid, AlbumFields opened, AlbumFields edited)
     {
         if (edited.Problem is { } problem) throw new ArgumentException(problem, nameof(edited));
-        if (store.FindByUid(uid) is not { Deleted: false } item) return new(EditOutcome.Deleted);
-        var before = store.FindByUid(uid)!;
-        bool changed = false;
-
-        void Take<T>(T shown, T typed, T stored, Action<T> set)
+        var result = new AlbumEditResult(EditOutcome.Deleted);
+        store.Modify(uid, (item, others) =>
         {
-            if (Equals(shown, typed) || Equals(stored, typed)) return;
-            set(typed);
-            changed = true;
-        }
-        Take(Text(opened.Artist), Text(edited.Artist), item.Artist, v => item.Artist = v);
-        Take(Text(opened.Album), Text(edited.Album), item.Album, v => item.Album = v);
-        Take(opened.ParsedYear, edited.ParsedYear, item.Year, v => item.Year = v);
-        Take(Magazine(opened), Magazine(edited), item.Source, v => item.Source = v);
-        Take(Link(opened.Links), Link(edited.Links), Link(AlbumFields.Of(item).Links),
-            v => (item.CoverUrl, item.SpotifyId, item.TidalId) = v);
+            var before = item.Copy();
+            bool relinked = Link(opened.Links) != Link(edited.Links), changed = false;
 
-        if (!changed) return new(EditOutcome.Unchanged);
-        if (Link(edited.Links) != Link(opened.Links) && edited.Links.Any
-            && QueueView.FindSaved(item.Album, item.Artist, edited.Links.SpotifyId, edited.Links.TidalId,
-                store.LoadAll().Where(i => i.Uid != uid)) is { } other)
-            return new(EditOutcome.Duplicate, Other: other);
+            void Take<T>(bool write, T typed, T stored, Action<T> set)
+            {
+                if (!write || Equals(stored, typed)) return;
+                set(typed);
+                changed = true;
+            }
+            Take(relinked || Text(opened.Artist) != Text(edited.Artist), Text(edited.Artist), item.Artist, v => item.Artist = v);
+            Take(relinked || Text(opened.Album) != Text(edited.Album), Text(edited.Album), item.Album, v => item.Album = v);
+            // As text: a stored year nobody believes reads as none, and emptying its box must still clear it.
+            Take(relinked || opened.Year.Trim() != edited.Year.Trim(), edited.ParsedYear, item.Year, v => item.Year = v);
+            Take(Magazine(opened) != Magazine(edited), Magazine(edited), item.Source, v => item.Source = v);
+            Take(relinked, Link(edited.Links), Link(item), v => (item.CoverUrl, item.SpotifyId, item.TidalId) = v);
 
-        store.Update(item);
-        return new(EditOutcome.Saved, before, item);
+            if (!changed)
+                result = new(EditOutcome.Unchanged);
+            else if (relinked && Holder(edited.Links, item.Album, item.Artist, others) is { } other)
+                result = new(EditOutcome.Duplicate, Other: other);
+            else
+                result = new(EditOutcome.Saved, before, item);
+            return result.Outcome == EditOutcome.Saved;
+        });
+        return result;
     }
 
     /// <summary>
-    /// Takes a save back, field by field: one that was changed again since (here or by a sync) keeps the newer
-    /// value, and a deleted album stays deleted. The old link is not put back when another album has taken it
-    /// meanwhile, as two rows would hold the same one.
+    /// Takes a save back without overwriting anything newer. A save that changed the link is taken back as a
+    /// whole record or not at all: only while the record is still as written, and no other album has taken the
+    /// old link meanwhile. Anything else goes field by field. A deleted album stays deleted.
     /// </summary>
     public static void Undo(BacklogStore store, AlbumEditResult saved)
     {
         if (saved is not { Before: { } before, Item: { } after }) return;
-        if (store.FindByUid(after.Uid) is not { Deleted: false } item) return;
-        bool changed = false;
-
-        void Take<T>(T old, T written, T stored, Action<T> set)
+        store.Modify(after.Uid, (item, others) =>
         {
-            if (Equals(old, written) || !Equals(stored, written)) return;
-            set(old);
-            changed = true;
-        }
-        Take(before.Artist, after.Artist, item.Artist, v => item.Artist = v);
-        Take(before.Album, after.Album, item.Album, v => item.Album = v);
-        Take(before.Year, after.Year, item.Year, v => item.Year = v);
-        Take(before.Source, after.Source, item.Source, v => item.Source = v);
-        if (!store.LoadAll().Any(other => other.Uid != item.Uid
-                && ((before.HasSpotify && other.SpotifyId == before.SpotifyId) || (before.HasTidal && other.TidalId == before.TidalId))))
-            Take(AlbumFields.Of(before).Links, AlbumFields.Of(after).Links, AlbumFields.Of(item).Links,
-                v => (item.CoverUrl, item.SpotifyId, item.TidalId) = (v.CoverUrl, v.SpotifyId, v.TidalId));
+            bool changed = false;
 
-        if (changed) store.Update(item);
+            void Take<T>(T old, T written, T stored, Action<T> set)
+            {
+                if (Equals(old, written) || !Equals(stored, written)) return;
+                set(old);
+                changed = true;
+            }
+            Take(before.Source, after.Source, item.Source, v => item.Source = v);
+            if (Link(before) != Link(after))
+            {
+                if (Record(item) == Record(after)
+                    && Holder(AlbumFields.Of(before).Links, before.Album, before.Artist, others) == null)
+                    Take(Record(before), Record(after), Record(item), v =>
+                        (item.Artist, item.Album, item.Year, (item.CoverUrl, item.SpotifyId, item.TidalId)) = v);
+            }
+            else
+            {
+                Take(before.Artist, after.Artist, item.Artist, v => item.Artist = v);
+                Take(before.Album, after.Album, item.Album, v => item.Album = v);
+                Take(before.Year, after.Year, item.Year, v => item.Year = v);
+            }
+            return changed;
+        });
     }
+
+    /// <summary>Which other album this one would double, were it saved with these links; none without a link.</summary>
+    private static BacklogItem? Holder(AlbumLinks links, string album, string artist, IEnumerable<BacklogItem> others) =>
+        links.Any ? QueueView.FindSaved(album, artist, links.SpotifyId, links.TidalId, others) : null;
+
+    private static (string, string, int?, (string?, string?, string?)) Record(BacklogItem item) =>
+        (item.Artist, item.Album, item.Year, Link(item));
+
+    private static (string?, string?, string?) Link(BacklogItem item) => Link(AlbumFields.Of(item).Links);
 
     private static string Text(string typed) => QueueView.Clip(typed.Trim());
 

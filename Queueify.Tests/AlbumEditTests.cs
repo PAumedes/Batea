@@ -181,6 +181,96 @@ public sealed class AlbumEditTests : IDisposable
     }
 
     [Fact]
+    public void Save_ANewLink_WritesTheWholeRecord_AndLeavesTheSyncedMagazine()
+    {
+        var item = Saved("Charly Garcia", "Clics Modernos", tidal: "1");
+        var opened = AlbumFields.Of(item);
+        var elsewhere = Now(item);
+        (elsewhere.Artist, elsewhere.Album, elsewhere.Year, elsewhere.Source) = ("Soda Stereo", "Signos", 1986, "Rock");
+        _store.Update(elsewhere);
+
+        // Same artist and year as the dialog opened with: they are still part of the chosen record.
+        AlbumEdit.Save(_store, item.Uid, opened, opened.Choosing(Found("Piano Bar", "Charly Garcia", 1983, tidal: "2")));
+
+        var now = Now(item);
+        Assert.Equal(("Charly Garcia", "Piano Bar", 1983, "2", "Rock"), (now.Artist, now.Album, now.Year, now.TidalId, now.Source));
+    }
+
+    [Fact]
+    public void Undo_OfANewLink_PutsBackNothingOfTheRecord_OnceItChangedAgain()
+    {
+        var item = Saved();
+        var opened = AlbumFields.Of(item);
+        var saved = AlbumEdit.Save(_store, item.Uid, opened,
+            opened.Choosing(Found("Piano Bar", "Charly García", 1984, tidal: "2")) with { Magazine = "Rock" });
+        var elsewhere = Now(item);
+        elsewhere.Year = 1999;
+        _store.Update(elsewhere);
+
+        AlbumEdit.Undo(_store, saved);
+
+        var now = Now(item);
+        Assert.Equal(("Charly García", "Piano Bar", 1999, "2", "https://c/2.jpg"), (now.Artist, now.Album, now.Year, now.TidalId, now.CoverUrl));
+        Assert.Equal("Pelo", now.Source);
+    }
+
+    [Fact]
+    public void Undo_OfANewLink_DoesNotBringBackAnAlbumSavedByNameMeanwhile()
+    {
+        var item = Saved();
+        var opened = AlbumFields.Of(item);
+        var saved = AlbumEdit.Save(_store, item.Uid, opened, opened.Choosing(Found("Piano Bar", "Charly García", 1984, tidal: "2")));
+        Saved("Charly Garcia", "Clics Modernos", tidal: "77");
+
+        AlbumEdit.Undo(_store, saved);
+
+        Assert.Equal(("Piano Bar", "2"), (Now(item).Album, Now(item).TidalId));
+    }
+
+    [Fact]
+    public void Choosing_AResultWithAnUnbelievableYear_EmptiesTheYear()
+    {
+        Assert.Equal("", AlbumFields.Of(Saved()).Choosing(Found("Piano Bar", "Charly", 0, tidal: "2")).Year);
+    }
+
+    [Fact]
+    public void Save_ClearsAStoredYearThatWasNeverValid()
+    {
+        var item = Saved();
+        item.Year = 1;
+        _store.Update(item);
+        var opened = AlbumFields.Of(Now(item));
+
+        var result = AlbumEdit.Save(_store, item.Uid, opened, opened with { Year = "" });
+
+        Assert.Equal(EditOutcome.Saved, result.Outcome);
+        Assert.Null(Now(item).Year);
+    }
+
+    [Theory]
+    [InlineData("Clics", "19", false, false)]
+    [InlineData("Clics", "19", true, true)]
+    [InlineData("Clics", "0999", false, true)]
+    [InlineData("", "19", false, true)]
+    public void AHalfTypedYear_IsNotComplainedAboutYet(string album, string year, bool left, bool shown)
+    {
+        var fields = new AlbumFields("", album, year, "", default);
+
+        Assert.Equal(shown, fields.ProblemToShow(left) != null);
+    }
+
+    [Fact]
+    public void APastedLinksAlbum_IsTheOneToChooseAtOnce()
+    {
+        var other = Found("Signos", "Soda", 1986, tidal: "3");
+        var match = new AlbumMatch { Service = MusicService.Tidal, Id = "2", Title = "Piano Bar", Artists = ["Charly"] };
+        var pasted = new AlbumResult(match, "piano bar", "charly") { Pasted = match };
+
+        Assert.Same(pasted, AlbumEdit.Linked([pasted, other]));
+        Assert.Null(AlbumEdit.Linked([other]));
+    }
+
+    [Fact]
     public void RemovingTheLink_ClearsTheIdsAndTheCover()
     {
         var item = Saved(spotify: "s1");
@@ -319,7 +409,7 @@ public sealed class AlbumEditTests : IDisposable
     [Theory]
     [InlineData("s1", null)]
     [InlineData(null, "1")]
-    public void Undo_KeepsTheNewLink_WhenAnotherAlbumHoldsTheOldOneByNow(string? spotify, string? tidal)
+    public void Undo_KeepsTheNewRecord_WhenAnotherAlbumHoldsTheOldOneByNow(string? spotify, string? tidal)
     {
         var item = Saved(tidal: "1", spotify: "s1");
         var opened = AlbumFields.Of(item);
@@ -330,7 +420,7 @@ public sealed class AlbumEditTests : IDisposable
 
         var now = Now(item);
         Assert.Equal(("2", null, "https://c/2.jpg"), (now.TidalId, now.SpotifyId, now.CoverUrl));
-        Assert.Equal(("Charly Garcia", "Clics Modernos", 1983), (now.Artist, now.Album, now.Year));
+        Assert.Equal(("Charly García", "Piano Bar", 1984), (now.Artist, now.Album, now.Year));
     }
 
     [Fact]

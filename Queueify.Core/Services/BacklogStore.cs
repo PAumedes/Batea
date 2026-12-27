@@ -118,6 +118,32 @@ public sealed class BacklogStore
         Save(item);
     }
 
+    /// <summary>
+    /// Reads one album and writes it back in one transaction that takes the write lock first, so a sync can't
+    /// change or delete it in between. <paramref name="change"/> gets it and the other albums, and says whether
+    /// to write it. False when the album is not in the queue any more, and then nothing is asked.
+    /// </summary>
+    public bool Modify(string uid, Func<BacklogItem, IEnumerable<BacklogItem>, bool> change)
+    {
+        using var db = Open();
+        using var tx = db.BeginTransaction(deferred: false);
+        if (Query(db, tx, $"SELECT {Columns} FROM items WHERE uid = $uid AND deleted = 0", ("$uid", uid)) is not [var item])
+            return false;
+        if (change(item, Others()))
+        {
+            Touch(item);
+            Save(db, tx, item);
+        }
+        tx.Commit();
+        return true;
+
+        IEnumerable<BacklogItem> Others()
+        {
+            foreach (var other in Query(db, tx, $"SELECT {Columns} FROM items WHERE uid <> $uid AND deleted = 0", ("$uid", uid)))
+                yield return other;
+        }
+    }
+
     /// <summary>Removes the album from the queue; the deletion syncs to other PCs.</summary>
     public void Delete(BacklogItem item)
     {
@@ -275,7 +301,13 @@ public sealed class BacklogStore
     private int Save(BacklogItem item)
     {
         using var db = Open();
+        return Save(db, null, item);
+    }
+
+    private static int Save(SqliteConnection db, SqliteTransaction? tx, BacklogItem item)
+    {
         using var cmd = db.CreateCommand();
+        cmd.Transaction = tx;
         cmd.CommandText = """
             UPDATE items SET artist = $artist, album = $album, year = $year, source = $source, cover_url = $cover,
                 spotify_id = $spotify, tidal_id = $tidal, added_at = $added, listened_at = $listened, rating = $rating,
@@ -289,7 +321,13 @@ public sealed class BacklogStore
     private List<BacklogItem> Query(string sql, params (string Name, object Value)[] parameters)
     {
         using var db = Open();
+        return Query(db, null, sql, parameters);
+    }
+
+    private static List<BacklogItem> Query(SqliteConnection db, SqliteTransaction? tx, string sql, params (string Name, object Value)[] parameters)
+    {
         using var cmd = db.CreateCommand();
+        cmd.Transaction = tx;
         cmd.CommandText = sql;
         foreach (var (name, value) in parameters) cmd.Parameters.AddWithValue(name, value);
         using var r = cmd.ExecuteReader();
