@@ -56,11 +56,9 @@ public sealed class BacklogItem : INotifyPropertyChanged
     public bool IsListened => ListenedAt != null;
     public bool IsPending => ListenedAt == null;
 
-    public MusicService? PlayService => Enum.GetValues<MusicService>()
-        .Where(s => !string.IsNullOrEmpty(IdFor(s)))
-        .OrderBy(s => s != Preferred)
-        .Select(s => (MusicService?)s)
-        .FirstOrDefault();
+    public MusicService? PlayService => Preferred == MusicService.Tidal
+        ? (HasTidal ? MusicService.Tidal : HasSpotify ? MusicService.Spotify : null)
+        : (HasSpotify ? MusicService.Spotify : HasTidal ? MusicService.Tidal : null);
 
     public bool CanPlay => PlayService != null;
     public string PlayLabel => PlayService?.ToString() ?? Services.Loc.T("item.no_link");
