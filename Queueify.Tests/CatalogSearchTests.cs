@@ -22,6 +22,15 @@ public class CatalogSearchTests
             Asked.Add(q);
             return Answer?.Invoke(q, ct) ?? Task.FromResult(answer.ToList());
         }
+
+        public Func<string, Task<AlbumMatch?>>? ById { get; init; }
+        public List<string> AskedIds { get; } = [];
+
+        public Task<AlbumMatch?> AlbumAsync(string id, AppSettings settings, CancellationToken ct)
+        {
+            AskedIds.Add(id);
+            return ById?.Invoke(id) ?? Task.FromResult<AlbumMatch?>(null);
+        }
     }
 
     private static Fake Failing(MusicService service, Exception e) => new(service) { Answer = (_, _) => Task.FromException<List<AlbumMatch>>(e) };

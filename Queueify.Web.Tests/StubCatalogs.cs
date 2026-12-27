@@ -14,5 +14,6 @@ internal static class StubCatalogs
         public MusicService Service => service;
         public bool IsConfigured(AppSettings settings) => service == MusicService.Spotify ? settings.SpotifyConfigured : settings.TidalConfigured;
         public Task<List<AlbumMatch>> SearchAsync(string q, AppSettings settings, CancellationToken ct) => search(service, q, ct);
+        public Task<AlbumMatch?> AlbumAsync(string id, AppSettings settings, CancellationToken ct) => Task.FromResult<AlbumMatch?>(null);
     }
 }

@@ -24,12 +24,32 @@ public sealed class TidalCatalog(HttpClient http) : ICatalog
         var country = Uri.EscapeDataString(s.CountryCode);
         var query = Uri.EscapeDataString(q.Trim());
 
-        using var search = await GetJsonAsync(s, $"{Api}/searchResults?filter%5Bquery%5D={query}&countryCode={country}&includeLinkage=albums", ct);
+        using var search = (await GetJsonAsync(s, $"{Api}/searchResults?filter%5Bquery%5D={query}&countryCode={country}&includeLinkage=albums", ct))!;
         var ids = AlbumIds(search.RootElement).Take(10).ToList();
         if (ids.Count == 0) return [];
 
+        var byId = await AlbumsAsync(s, ids, nullIfMissing: false, ct);
+        // Keep Tidal's relevance order; the matcher re-sorts by score afterwards anyway.
+        return ids.Where(byId.ContainsKey).Select(id => byId[id]).ToList();
+    }
+
+    public async Task<AlbumMatch?> AlbumAsync(string id, AppSettings s, CancellationToken ct)
+    {
+        try
+        {
+            var album = (await AlbumsAsync(s, [id], nullIfMissing: true, ct)).GetValueOrDefault(id);
+            return album?.Title.Length > 0 ? album : null;
+        }
+        catch (Exception e) when (CatalogAnswer.Unreadable(e)) { throw CatalogAnswer.Error(e); }
+    }
+
+    /// <summary>The albums with these ids, by id; the ones Tidal doesn't have are left out.</summary>
+    private async Task<Dictionary<string, AlbumMatch>> AlbumsAsync(AppSettings s, IReadOnlyList<string> ids, bool nullIfMissing, CancellationToken ct)
+    {
+        var country = Uri.EscapeDataString(s.CountryCode);
         var filter = string.Join("&", ids.Select(id => $"filter%5Bid%5D={Uri.EscapeDataString(id)}"));
-        using var albums = await GetJsonAsync(s, $"{Api}/albums?countryCode={country}&include=artists,coverArt&{filter}", ct);
+        using var albums = await GetJsonAsync(s, $"{Api}/albums?countryCode={country}&include=artists,coverArt&{filter}", ct, nullIfMissing);
+        if (albums == null) return [];
         var root = albums.RootElement;
 
         var artistNames = new Dictionary<string, string>();
@@ -70,9 +90,7 @@ public sealed class TidalCatalog(HttpClient http) : ICatalog
                 CoverUrl = LinkedIds(rels, "coverArt").Select(x => artworkUrls.GetValueOrDefault(x)).FirstOrDefault(u => u != null),
             };
         }
-
-        // Keep Tidal's relevance order; the matcher re-sorts by score afterwards anyway.
-        return ids.Where(byId.ContainsKey).Select(id => byId[id]).ToList();
+        return byId;
     }
 
     private static IEnumerable<string> AlbumIds(JsonElement root)
@@ -106,7 +124,8 @@ public sealed class TidalCatalog(HttpClient http) : ICatalog
         return best;
     }
 
-    private async Task<JsonDocument> GetJsonAsync(AppSettings s, string url, CancellationToken ct)
+    /// <summary>Null only when <paramref name="nullIfMissing"/> is set and the answer is "not found".</summary>
+    private async Task<JsonDocument?> GetJsonAsync(AppSettings s, string url, CancellationToken ct, bool nullIfMissing = false)
     {
         var token = await GetTokenAsync(s, ct);
         using var req = new HttpRequestMessage(HttpMethod.Get, url);
@@ -115,6 +134,7 @@ public sealed class TidalCatalog(HttpClient http) : ICatalog
 
         using var res = await http.SendAsync(req, ct);
         var body = await res.Content.ReadAsStringAsync(ct);
+        if (nullIfMissing && res.StatusCode == HttpStatusCode.NotFound) return null;
         if (!res.IsSuccessStatusCode)
         {
             if (res.StatusCode == HttpStatusCode.Unauthorized) _token = null;

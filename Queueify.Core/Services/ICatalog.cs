@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Queueify.Models;
 
 namespace Queueify.Services;
@@ -14,6 +15,12 @@ public interface ICatalog
     bool IsConfigured(AppSettings settings);
 
     Task<List<AlbumMatch>> SearchAsync(string q, AppSettings settings, CancellationToken ct);
+
+    /// <summary>
+    /// The album with this id, which must be a plain token (it goes into the address). Null when the
+    /// service doesn't have it in the settings' country.
+    /// </summary>
+    Task<AlbumMatch?> AlbumAsync(string id, AppSettings settings, CancellationToken ct);
 }
 
 /// <summary>
@@ -23,6 +30,16 @@ public interface ICatalog
 internal sealed record CachedToken(string Value, string Keys, DateTime Expires)
 {
     public bool ValidFor(string keys) => Keys == keys && DateTime.UtcNow < Expires;
+}
+
+/// <summary>
+/// Answers come from outside: what reading a wrong one throws becomes a <see cref="CatalogException"/>.
+/// </summary>
+internal static class CatalogAnswer
+{
+    public static bool Unreadable(Exception e) => e is JsonException or InvalidOperationException or KeyNotFoundException or FormatException;
+
+    public static CatalogException Error(Exception e) => new(Loc.F("search.unexpected", e.Message));
 }
 
 public static class Catalogs
