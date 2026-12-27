@@ -180,6 +180,16 @@ Check ($null -ne (Wait-Find "*That's a Spotify link*" 'Text')) 'a link on the se
 $value = $box.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
 Check ($value -like 'Mirá este disco https://open.spotify.com/*') "the pasted lines are joined: $value"
 
+# The app does the pasting itself, so Ctrl+Z has to keep working on an ordinary line.
+SetText $box ''
+[System.Windows.Forms.Clipboard]::SetText('Signos')
+$box.SetFocus(); Start-Sleep -Milliseconds 300
+[System.Windows.Forms.SendKeys]::SendWait('^v'); Start-Sleep -Milliseconds 800
+$pasted = $box.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
+[System.Windows.Forms.SendKeys]::SendWait('^z'); Start-Sleep -Milliseconds 800
+$undone = $box.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
+Check ($pasted -eq 'Signos' -and $undone -eq '') "Ctrl+Z undoes a paste (pasted '$pasted', then '$undone')"
+
 # ── Add an album (no API keys yet: add without a link) ──
 SetText (Find 'Find an album' 'Edit') 'Charly Garcia - Clics Modernos 1983'
 Start-Sleep 2

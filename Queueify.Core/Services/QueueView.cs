@@ -45,15 +45,11 @@ public static class QueueView
         : s[..(length > 0 && char.IsHighSurrogate(s[length - 1]) ? length - 1 : length)];
 
     /// <summary>
-    /// A paste into a one-line box, which by itself keeps only the first line: the lines are joined with
-    /// spaces and put over the selection, as much as fits. Returns the box's new text and caret.
+    /// What a paste puts into a one-line box, which by itself keeps only the first line: the lines joined
+    /// with spaces, as much as fits once the selection is gone.
     /// </summary>
-    public static (string Text, int Caret) Paste(string text, int start, int length, string clipboard, int maxLength)
-    {
-        var rest = text.Remove(start, length);
-        var inserted = Clip(clipboard.ReplaceLineEndings(" "), Math.Max(maxLength - rest.Length, 0));
-        return (rest.Insert(start, inserted), start + inserted.Length);
-    }
+    public static string Pasted(int boxLength, int selectionLength, string clipboard, int maxLength) =>
+        Clip(clipboard.ReplaceLineEndings(" "), Math.Max(maxLength - (boxLength - selectionLength), 0));
 
     /// <summary>
     /// What "Add without a link" saves from the typed line: "Artist - Album 1999" is split, anything

@@ -29,6 +29,9 @@ public class AlbumLinkTests
     [InlineData("https://open.spotify.com./album/4aawyAB9vmqN3uQ7FjRGTy…")]
     [InlineData("https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy—")]
     [InlineData("https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy。")]
+    [InlineData("open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy?context=spotify:playlist:x")]
+    [InlineData("(open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy?context=spotify:playlist:x)")]
+    [InlineData("https://play.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy")]
     [InlineData("first https://open.spotify.com/track/4aawyAB9vmqN3uQ7FjRGTy then\nhttps://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy")]
     public void Spotify_album_links(string text) =>
         Assert.Equal(new AlbumLink(LinkKind.Album, MusicService.Spotify, Sp), AlbumLink.Parse(text));

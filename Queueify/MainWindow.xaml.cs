@@ -305,11 +305,15 @@ public sealed partial class MainWindow : Window
         {
             var content = Clipboard.GetContent();
             if (!content.Contains(StandardDataFormats.Text)) return;
-            e.Handled = true;   // before the await, or the box pastes too
-            var (start, length) = (SearchBox.SelectionStart, SearchBox.SelectionLength);
-            var (text, caret) = QueueView.Paste(SearchBox.Text, start, length, await content.GetTextAsync(), SearchBox.MaxLength);
-            SearchBox.Text = text;
-            SearchBox.SelectionStart = caret;
+            // Every text paste is ours: whether it has line breaks is only known after the await, and by then
+            // the box would have pasted.
+            e.Handled = true;
+            var clipboard = await content.GetTextAsync();
+            // Read now, not before the await: the box may have changed meanwhile.
+            var start = SearchBox.SelectionStart;
+            var inserted = QueueView.Pasted(SearchBox.Text.Length, SearchBox.SelectionLength, clipboard, SearchBox.MaxLength);
+            SearchBox.SelectedText = inserted;   // not Text, which would drop what Ctrl+Z goes back to
+            SearchBox.Select(start + inserted.Length, 0);
         }
         catch (Exception ex)
         {
