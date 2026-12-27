@@ -125,7 +125,9 @@ public class AlbumSearchTests
         public Func<string, List<AlbumMatch>>? OnSearch { get; set; }
         public List<(MusicService Service, string Query)> Asked { get; } = [];
 
-        public Task<List<AlbumMatch>> SearchAsync(MusicService service, string query, string userId, AppSettings settings, CancellationToken ct)
+        public IReadOnlyList<ICatalog> For(string userId, AppSettings settings) => StubCatalogs.For(settings, SearchAsync);
+
+        private Task<List<AlbumMatch>> SearchAsync(MusicService service, string query, CancellationToken ct)
         {
             Asked.Add((service, query));
             if (service == MusicService.Spotify && SpotifyFails != null) throw SpotifyFails;
