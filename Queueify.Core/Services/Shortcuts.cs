@@ -10,6 +10,7 @@ public static class Shortcuts
         new("Enter", Loc.T("keys.enter")),
         new("↑ ↓", Loc.T("keys.arrows")),
         new("Esc", Loc.T("keys.esc")),
+        new("F2", Loc.T("keys.f2")),
         new("Ctrl+K", Loc.T("keys.ctrl_k")),
         new("Ctrl+F", Loc.T("keys.ctrl_f")),
         new("Ctrl+B", Loc.T("keys.ctrl_b")),
