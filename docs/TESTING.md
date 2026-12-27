@@ -7,7 +7,7 @@
 | Unit (`Queueify.Tests`) | Core logic: matching, store, sync, catalogs (fake HTTP), OCR, texts, settings | `dotnet test --project Queueify.Tests`; CI |
 | Web sync client (inside the unit suite) | `ServerSync` against scripted answers over a fake `HttpMessageHandler`: round trips, pagination (a full page means more), 401, timeout, redirects, size limit, token never in messages | always on |
 | Sync (inside the unit suite) | Two simulated PCs against the Firestore emulator, and the security rules | with `QUEUEIFY_FIRESTORE_EMULATOR`; CI |
-| UI (`tests\ui\Queueify.UiTests.ps1`) | The published app through UI Automation: tour, pages, panel, a pasted link, settings, language restart | locally, before merging UI changes; UI tests workflow |
+| UI (`tests\ui\Queueify.UiTests.ps1`) | The published app through UI Automation: tour, pages, panel, a pasted link, editing an album, settings, language restart | locally, before merging UI changes; UI tests workflow |
 | Web (`Queueify.Web.Tests`) | The sync server and tokens through `WebApplicationFactory<Program>`: auth, user isolation, conflicts, limits, secrets on disk, and `ServerSyncEndToEndTests`, which runs the real `ServerSync` client against the real `SyncEngine` in process (two PCs and the web, conflicts, deletions, pages over 1,000, revoked token) | `dotnet test --project Queueify.Web.Tests`; CI |
 | Sync UI (`tests\ui\Queueify.SyncUiTests.ps1`) | Connecting Sync from the dialog, an album reaching Firestore | locally, with the emulator; UI tests workflow |
 | Update UI (`tests\ui\Queueify.UpdateUiTests.ps1`) | A copy of the download updating itself from a release served on this PC: offer, refusing a bad download, the setting, the swap and restart | locally; UI tests workflow |

@@ -12,6 +12,8 @@
 
   // Ctrl+F filters the queue (or searches on Add); Ctrl+K goes to Add; F1 opens Help.
   document.addEventListener('keydown', function (e) {
+    // Behind a modal dialog the page is out of reach, and leaving it would drop what was typed.
+    if (document.querySelector('dialog[open]')) return;
     if (e.key === 'F1') {
       const help = document.querySelector('a[data-q-nav="help"]');
       if (help) { e.preventDefault(); help.click(); }
@@ -71,6 +73,29 @@
       if (el) el.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     },
     focus: function (selector) { return focusFirst(selector); },
+    // In a dialog on a touch screen a focused field raises the keyboard over the message: the dialog takes
+    // the focus there, and the message is what gets scrolled to.
+    focusOnly: function (selector, message) {
+      if (matchMedia('(pointer: coarse)').matches) window.queueify.reveal(message);
+      else { const el = document.querySelector(selector); if (el) el.focus(); }
+    },
+    reveal: function (selector) {
+      const el = document.querySelector(selector);
+      if (!el) return;
+      const dialog = el.closest('dialog');
+      if (dialog && matchMedia('(pointer: coarse)').matches) dialog.focus();
+      el.scrollIntoView({ block: 'nearest' });
+    },
+    showDialog: function (id) {
+      const el = document.getElementById(id);
+      if (!el || el.open) return;
+      document.querySelectorAll('details.q-menu[open]').forEach(function (d) { d.removeAttribute('open'); });
+      // On touch screens the dialog takes the focus: a focused field would open the keyboard over it.
+      const touch = matchMedia('(pointer: coarse)').matches;
+      el.toggleAttribute('autofocus', touch);
+      el.showModal();
+      if (touch) el.focus();
+    },
     theme: function () { return document.documentElement.dataset.qTheme || 'system'; },
     get: function (key) { try { return localStorage.getItem(key); } catch (_) { return null; } },
     getMany: function (keys) { return keys.map(function (key) { try { return localStorage.getItem(key); } catch (_) { return null; } }); },

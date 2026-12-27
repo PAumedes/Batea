@@ -43,6 +43,9 @@ public sealed class BacklogItem : INotifyPropertyChanged
     /// <summary>Which app the Play button opens when an album is on both services.</summary>
     public static MusicService Preferred { get; set; } = MusicService.Tidal;
 
+    /// <summary>The values as they are now, to compare with or go back to after changing this one.</summary>
+    public BacklogItem Copy() => (BacklogItem)MemberwiseClone();
+
     /// <summary>The album's id on a service, empty or null when it has none there.</summary>
     public string? IdFor(MusicService service) => service switch
     {

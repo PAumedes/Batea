@@ -84,7 +84,11 @@ public abstract class WebComponentTests : BunitContext
         /// <summary>When set, searches wait here until the test lets them go.</summary>
         public TaskCompletionSource? Gate { get; set; }
 
-        public IReadOnlyList<ICatalog> For(string userId) => StubCatalogs.With(SearchAsync);
+        /// <summary>What a pasted link's id finds.</summary>
+        public AlbumMatch? Linked { get; set; }
+
+        public IReadOnlyList<ICatalog> For(string userId) =>
+            StubCatalogs.With(SearchAsync, (service, id) => Linked is { } m && m.Service == service && m.Id == id ? m : null);
 
         public async Task<List<AlbumMatch>> SearchAsync(MusicService service, string query, CancellationToken ct)
         {
@@ -466,6 +470,8 @@ public sealed class AddPageTests : WebComponentTests
         cut.Find("#q-search").KeyDown("Enter");
 
         cut.WaitForAssertion(() => Assert.StartsWith("Spotify", cut.Find(".q-pill.off").TextContent.Trim()));
+        Assert.Equal($"Spotify ({Loc.T("web.add.not_on")})", cut.Find(".q-pill.off").TextContent.Trim());
+        Assert.Equal("Tidal", cut.Find(".q-pill.tidal").TextContent.Trim());
     }
 
     [Fact]

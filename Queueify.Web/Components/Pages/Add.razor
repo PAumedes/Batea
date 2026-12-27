@@ -54,25 +54,9 @@
             @for (int i = 0; i < _results.Count; i++)
             {
                 var r = _results[i];
-                <li class="q-result @(r.Score >= Matcher.ConfidentScore && i == _selected ? "best" : "")">
-                    <Cover Url="@r.CoverUrl" Artist="@r.Artist" Album="@r.Title" />
-                    <div>
-                        <div class="q-title">@r.Title</div>
-                        <div class="q-meta">@r.Details</div>
-                    </div>
-                    <div class="q-foot">
-                        <div class="q-pills">
-                            <span class="q-pill spotify @(r.Spotify == null ? "off" : "")">Spotify@if (r.Spotify == null) { <span class="q-sr"> (@Loc.T("web.add.not_on"))</span> }</span>
-                            <span class="q-pill tidal @(r.Tidal == null ? "off" : "")">Tidal@if (r.Tidal == null) { <span class="q-sr"> (@Loc.T("web.add.not_on"))</span> }</span>
-                            @if (r.ScoreText.Length > 0) { <span class="q-pill score">@r.ScoreText (@((int)Math.Round(r.Score * 100))%)</span> }
-                            @if (r.QueueState != null) { <span class="q-pill state">@r.QueueState</span> }
-                        </div>
-                        @if (r.CanAdd)
-                        {
-                            <button type="button" class="q-btn primary" aria-label="@Loc.T("result.add.name") - @r.Title" title="@Loc.T("result.add.tip")" @onclick="() => AddResult(r)"><Ico Name="add" />@Loc.T("result.add")</button>
-                        }
-                    </div>
-                </li>
+                <ResultRow Result="r" Best="@(r.Score >= Matcher.ConfidentScore && i == _selected)">
+                    <button type="button" class="q-btn primary" aria-label="@Loc.T("result.add.name") - @r.Title" title="@Loc.T("result.add.tip")" @onclick="() => AddResult(r)"><Ico Name="add" />@Loc.T("result.add")</button>
+                </ResultRow>
             }
         </ul>
     }
@@ -194,7 +178,7 @@
         _needsKeys = outcome.NeedsKeys;
         _results = outcome.Results.ToList();
         foreach (var r in _results)
-            r.QueueState = QueueView.FindSaved(r, Queue.All) is { } saved ? (saved.IsListened ? Loc.T("search.state.listened") : Loc.T("search.state.queued")) : null;
+            r.QueueState = QueueView.StateOf(QueueView.FindSaved(r, Queue.All));
         _errors = outcome.Errors.ToList();
         _resultsFor = raw;
         _selected = outcome.Confident ? 0 : -1;

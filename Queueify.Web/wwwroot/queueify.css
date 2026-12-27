@@ -299,6 +299,32 @@ html body a.q-navitem.active { color: var(--q-violet-text); }
 .q-quick > summary { cursor: pointer; padding: 12px 14px; font-weight: 600; }
 .q-quick-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; padding: 0 14px 14px; align-items: end; }
 
+/* ───────── Edit dialog ───────── */
+
+.q-dialog {
+  width: min(560px, calc(100% - 24px)); max-height: calc(100dvh - 24px); padding: 20px;
+  background: var(--q-paper); color: var(--q-ink);
+  border: 1px solid var(--q-hair); border-radius: var(--q-radius); box-shadow: var(--q-shadow);
+  scroll-padding-bottom: 96px;   /* a focused button is never under the footer */
+}
+.q-dialog[open] { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: start; }
+.q-dialog::backdrop { background: rgb(0 0 0 / .45); }
+.q-dialog .q-bar { margin: 0; flex-wrap: nowrap; }
+.q-dialog .q-status { min-height: 0; }
+.q-dialog .q-status:empty { position: absolute; }   /* no gap, and still announced when text arrives */
+.q-dialog .q-status.err { color: var(--q-danger); }
+.q-form-pair { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 14px; }
+.q-linkline { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+/* Save, Cancel and why Save is off stay in sight however far the results scroll. */
+.q-dialog-actions { position: sticky; bottom: -20px; z-index: 1; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin: 0 -20px -20px; padding: 12px 20px; background: var(--q-paper); border-top: 1px solid var(--q-hair); }
+.q-dialog-actions .q-status { flex: 1 0 100%; }
+.q-dialog-actions .q-status:empty { display: block; position: absolute; }
+@media (max-width: 759.98px) {
+  .q-dialog .q-bar { flex-wrap: wrap; }
+  .q-dialog .q-bar .q-grow { flex-basis: 100%; }
+  .q-linkline .q-btn { background: none; border: 0; padding: 0; color: var(--q-violet-text); font-weight: 400; text-decoration: underline; }
+}
+
 /* ───────── Messages ───────── */
 
 .q-alert {

@@ -47,7 +47,9 @@
     private void Act(Action action)
     {
         Toasts.Dismiss();
-        action();
+        // Most actions are an Undo that writes to disk: a failure is shown, not left to end the circuit.
+        try { action(); }
+        catch (Exception ex) { Toasts.Show(new Toast(Loc.F("error.save", ex.Message), Warning: true)); }
     }
 
     private void Rated(Action<double> rate, int stars)

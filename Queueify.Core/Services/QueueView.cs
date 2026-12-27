@@ -65,13 +65,21 @@ public static class QueueView
     }
 
     /// <summary>The saved album a search result is already, by service link or by name; null when it is new.</summary>
-    public static BacklogItem? FindSaved(AlbumResult result, IEnumerable<BacklogItem> saved)
+    public static BacklogItem? FindSaved(AlbumResult result, IEnumerable<BacklogItem> saved) =>
+        FindSaved(result.Title, result.Artist, result.Spotify?.Id, result.Tidal?.Id, saved);
+
+    /// <summary>The same, for an album known by its parts.</summary>
+    public static BacklogItem? FindSaved(string album, string artist, string? spotifyId, string? tidalId, IEnumerable<BacklogItem> saved)
     {
-        var title = Matcher.Key(result.Title);
-        var artist = Matcher.Normalize(result.Artist);
+        var title = Matcher.Key(album);
+        var by = Matcher.Normalize(artist);
         return saved.FirstOrDefault(i =>
-            (result.Spotify != null && i.SpotifyId == result.Spotify.Id) ||
-            (result.Tidal != null && i.TidalId == result.Tidal.Id) ||
-            (Matcher.Key(i.Album) == title && Matcher.Normalize(i.Artist) == artist));
+            (!string.IsNullOrEmpty(spotifyId) && i.SpotifyId == spotifyId) ||
+            (!string.IsNullOrEmpty(tidalId) && i.TidalId == tidalId) ||
+            (Matcher.Key(i.Album) == title && Matcher.Normalize(i.Artist) == by));
     }
+
+    /// <summary>What a search row says about an album that is already saved.</summary>
+    public static string? StateOf(BacklogItem? saved) =>
+        saved == null ? null : saved.IsListened ? Loc.T("search.state.listened") : Loc.T("search.state.queued");
 }

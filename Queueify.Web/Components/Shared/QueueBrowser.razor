@@ -96,6 +96,11 @@ else
     <p class="q-more-row"><button type="button" class="q-btn q-showmore" @onclick="ShowMore">@Loc.T("web.nav.more") (@(items.Count - shown.Count))</button></p>
 }
 
+@if (_editing is { } editing)
+{
+    <AlbumEditor @key="editing" Item="editing" OnClose="EditClosed" />
+}
+
 @code {
     [Parameter] public bool Listened { get; set; }
 
@@ -111,6 +116,8 @@ else
     private string _sort = "oldest";
     private bool _covers;
     private string? _picked;
+    private BacklogItem? _editing;
+    private string? _refocus;   // the edited album, until the page has drawn it again
 
     private RenderFragment Actions(BacklogItem item) => @<text>
         @{
@@ -140,6 +147,7 @@ else
                 {
                     <a class="q-btn" href="@spotify.Web" data-app="@spotify.App" target="_blank" rel="noopener noreferrer"><Ico Name="open" />@Loc.T("menu.open_spotify")</a>
                 }
+                <button type="button" class="q-btn" @onclick="() => Edit(item)"><Ico Name="edit" />@Loc.T("menu.edit")</button>
                 <button type="button" class="q-btn" @onclick="() => Delete(item)"><Ico Name="trash" />@Loc.T("menu.delete")</button>
             </div>
         </details>
@@ -179,6 +187,12 @@ else
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (_refocus is { } uid)
+        {
+            _refocus = null;
+            // Back to the album's menu; to the filter when the new text no longer matches it.
+            await Js("queueify.focus", View().Any(i => i.Uid == uid) ? $"#a-{uid} summary" : "[data-q-filter]");
+        }
         if (!firstRender) return;
         try
         {
@@ -264,6 +278,36 @@ else
             Toasts.Show(new Toast(Loc.F(listened ? "toast.listened" : "toast.moved_back", item.Album), Loc.T("toast.undo"), undo,
                 Rate: listened ? stars => Guarded(() => Queue.Rate(item, stars)) : null));
         });
+    }
+
+    private void Edit(BacklogItem item)
+    {
+        try
+        {
+            // Read again: another tab or a sync may have changed or deleted it since this page drew it.
+            _editing = Queue.Current(item.Uid);
+            if (_editing == null) Toasts.Show(new Toast(Loc.F("edit.already_gone", item.Album)));
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or Microsoft.Data.Sqlite.SqliteException)
+        {
+            Toasts.Show(new Toast(Loc.F("error.open", ex.Message), Warning: true));
+        }
+    }
+
+    private void EditClosed()
+    {
+        _refocus = _editing!.Uid;
+        _editing = null;
+        var at = View().FindIndex(i => i.Uid == _refocus);
+        if (at >= _shown) _shown = at + 1;   // a new order may have moved it further down
+    }
+
+    private async Task Js(string name, string argument)
+    {
+        try { await JS.InvokeAsync<object?>(name, argument); }
+        catch (JSException) { }
+        catch (JSDisconnectedException) { }
+        catch (InvalidOperationException) { }
     }
 
     private void Delete(BacklogItem item)

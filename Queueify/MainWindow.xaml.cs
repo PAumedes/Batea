@@ -299,7 +299,10 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>A one-line box keeps only the first line of a paste, and a shared message has its link further down.</summary>
-    private async void OnSearchPaste(object sender, TextControlPasteEventArgs e)
+    private async void OnSearchPaste(object sender, TextControlPasteEventArgs e) =>
+        await PasteLinesAsync(SearchBox, e, error => SearchErrors.Text = error);
+
+    private static async Task PasteLinesAsync(TextBox box, TextControlPasteEventArgs e, Action<string> fail)
     {
         try
         {
@@ -310,14 +313,14 @@ public sealed partial class MainWindow : Window
             e.Handled = true;
             var clipboard = await content.GetTextAsync();
             // Read now, not before the await: the box may have changed meanwhile.
-            var start = SearchBox.SelectionStart;
-            var inserted = QueueView.Pasted(SearchBox.Text.Length, SearchBox.SelectionLength, clipboard, SearchBox.MaxLength);
-            SearchBox.SelectedText = inserted;   // not Text, which would drop what Ctrl+Z goes back to
-            SearchBox.Select(start + inserted.Length, 0);
+            var start = box.SelectionStart;
+            var inserted = QueueView.Pasted(box.Text.Length, box.SelectionLength, clipboard, box.MaxLength);
+            box.SelectedText = inserted;   // not Text, which would drop what Ctrl+Z goes back to
+            box.Select(start + inserted.Length, 0);
         }
         catch (Exception ex)
         {
-            SearchErrors.Text = Loc.F("search.unexpected", ex.Message);
+            fail(Loc.F("search.unexpected", ex.Message));
         }
     }
 
@@ -362,7 +365,7 @@ public sealed partial class MainWindow : Window
         SearchProgress.Visibility = Visibility.Collapsed;
         // Left unanswered when the search failed, so that Enter asks again.
         _resultsQuery = outcome.Failed ? null : raw;
-        foreach (var r in results) r.QueueState = QueueStateOf(r);
+        foreach (var r in results) r.QueueState = QueueView.StateOf(QueueView.FindSaved(r, _all));
         ShowResults(results);
 
         ResultsList.SelectedIndex = confident ? 0 : -1;
@@ -391,12 +394,6 @@ public sealed partial class MainWindow : Window
     {
         AddWithoutLink.Content = Loc.F("search.add_without_link", QueueView.Clip(raw));
         AddWithoutLink.Visibility = Visibility.Visible;
-    }
-
-    private string? QueueStateOf(AlbumResult r)
-    {
-        var saved = QueueView.FindSaved(r, _all);
-        return saved == null ? null : saved.IsListened ? Loc.T("search.state.listened") : Loc.T("search.state.queued");
     }
 
     private void OnAddResult(object sender, RoutedEventArgs e)
@@ -702,6 +699,7 @@ public sealed partial class MainWindow : Window
         menu.Items.Add(item.IsListened
             ? Entry(Loc.T("menu.move_back"), "", () => SetListened(item, false))
             : Entry(Loc.T("item.mark_listened"), "", () => SetListened(item, true)));
+        menu.Items.Add(Entry(Loc.T("menu.edit"), "\uE70F", () => Edit(item)));
         menu.Items.Add(Entry(Loc.T("menu.delete"), "", () => Delete(item)));
     }
 
@@ -751,7 +749,14 @@ public sealed partial class MainWindow : Window
             button.Click += (_, _) =>
             {
                 Toast.IsOpen = false;
-                undo();
+                // Most actions are an Undo that writes to disk: a failure is shown, not left to crash the app.
+                try { undo(); }
+                catch (Exception ex)
+                {
+                    // A disk or database that says no is expected; anything else is a bug worth a trace.
+                    if (ex is not (IOException or Microsoft.Data.Sqlite.SqliteException)) App.LogCrash(ex);
+                    ShowToast(Loc.F("error.save", ex.Message), severity: InfoBarSeverity.Warning);
+                }
             };
             Toast.ActionButton = button;
         }
