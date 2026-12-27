@@ -1,4 +1,5 @@
-@* One search result, as the Add page and "Find it again" show it; the buttons are the caller's. *@
+@* One search result, as the Add page and "Find it again" show it; the buttons are the caller's.
+   Keep the space before each @if: straight after a letter, Razor reads "@" as an e-mail address and prints the code. *@
 <li class="q-result @(Best ? "best" : "")">
     <Cover Url="@Result.CoverUrl" Artist="@Result.Artist" Album="@Result.Title" />
     <div>
@@ -7,8 +8,8 @@
     </div>
     <div class="q-foot">
         <div class="q-pills">
-            <span class="q-pill spotify @(Result.Spotify == null ? "off" : "")">Spotify@if (Result.Spotify == null) { <span class="q-sr"> (@Loc.T("web.add.not_on"))</span> }</span>
-            <span class="q-pill tidal @(Result.Tidal == null ? "off" : "")">Tidal@if (Result.Tidal == null) { <span class="q-sr"> (@Loc.T("web.add.not_on"))</span> }</span>
+            <span class="q-pill spotify @(Result.Spotify == null ? "off" : "")">Spotify @if (Result.Spotify == null) { <span class="q-sr">(@Loc.T("web.add.not_on"))</span> }</span>
+            <span class="q-pill tidal @(Result.Tidal == null ? "off" : "")">Tidal @if (Result.Tidal == null) { <span class="q-sr">(@Loc.T("web.add.not_on"))</span> }</span>
             @if (Result.ScoreText.Length > 0) { <span class="q-pill score">@Result.ScoreText (@((int)Math.Round(Result.Score * 100))%)</span> }
             @if (Result.QueueState != null) { <span class="q-pill state">@Result.QueueState</span> }
         </div>

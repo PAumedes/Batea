@@ -466,6 +466,8 @@ public sealed class AddPageTests : WebComponentTests
         cut.Find("#q-search").KeyDown("Enter");
 
         cut.WaitForAssertion(() => Assert.StartsWith("Spotify", cut.Find(".q-pill.off").TextContent.Trim()));
+        Assert.Equal($"Spotify ({Loc.T("web.add.not_on")})", cut.Find(".q-pill.off").TextContent.Trim());
+        Assert.Equal("Tidal", cut.Find(".q-pill.tidal").TextContent.Trim());
     }
 
     [Fact]
