@@ -89,12 +89,13 @@ public sealed class AlbumEditorTests : WebComponentTests
 
         cut.Find("#qe-album").Input("");
         Assert.True(cut.Find("#qe-save").HasAttribute("disabled"));
-        Assert.Contains(Loc.T("edit.need_album"), cut.Find("dialog [role=alert]").TextContent);
+        Assert.Contains(Loc.T("edit.need_album"), cut.Find("#qe-problem").TextContent);
 
         cut.Find("#qe-album").Input("Clics");
         cut.Find("#qe-year").Input("83");
+        cut.Find("#qe-year").Blur();
         Assert.True(cut.Find("#qe-save").HasAttribute("disabled"));
-        Assert.Contains(Loc.F("edit.bad_year", 1000, 3000), cut.Find("dialog [role=alert]").TextContent);
+        Assert.Contains(Loc.F("edit.bad_year", 1000, 3000), cut.Find("#qe-problem").TextContent);
     }
 
     [Fact]
@@ -164,6 +165,81 @@ public sealed class AlbumEditorTests : WebComponentTests
         Assert.Contains(Loc.T("item.no_link"), cut.Find("dialog").TextContent);
         cut.Find("#q-edit-form").Submit();
         Assert.Null(Stored(item).TidalId);
+    }
+
+    [Fact]
+    public void A_pasted_link_fills_the_fields_at_once_and_keeps_the_result_listed()
+    {
+        SaveKeys();
+        var item = Seed("Charly", "Clics", spotify: "wrong");
+        Catalogs.Linked = Tidal("123", "Clics Modernos", 1983);
+        var cut = Editing();
+
+        Search(cut, "https://tidal.com/album/123");
+
+        cut.WaitForAssertion(() => Assert.Equal("Clics Modernos", Value(cut, "#qe-album")));
+        Assert.Single(cut.FindAll("dialog li.q-result"));
+        Assert.Contains(Loc.F("edit.filled", "Clics Modernos"), cut.Find("dialog").TextContent);
+        Assert.Equal("wrong", Stored(item).SpotifyId);
+    }
+
+    [Fact]
+    public void Opening_an_album_deleted_meanwhile_says_so()
+    {
+        var item = Seed("Charly", "Clics");
+        var cut = Render<QueueBrowser>();
+        var store = Stores.QueueOf("alice");
+        store.Delete(store.FindByUid(item.Uid)!);
+
+        Button(cut, Loc.T("menu.edit")).Click();
+
+        Assert.Empty(cut.FindAll("dialog"));
+        Assert.Equal(Loc.F("edit.already_gone", "Clics"), Toasts.Current!.Message);
+    }
+
+    [Fact]
+    public void A_half_typed_year_waits_until_the_box_is_left()
+    {
+        Seed("Charly", "Clics");
+        var cut = Editing();
+
+        cut.Find("#qe-year").Input("19");
+        Assert.True(cut.Find("#qe-save").HasAttribute("disabled"));
+        Assert.Empty(cut.Find("#qe-problem").TextContent.Trim());
+
+        cut.Find("#qe-year").Blur();
+        Assert.Contains(Loc.F("edit.bad_year", 1000, 3000), cut.Find(".q-dialog-actions #qe-problem").TextContent);
+        Assert.Equal("qe-problem", cut.Find("#qe-save").GetAttribute("aria-describedby"));
+    }
+
+    [Fact]
+    public void The_already_saved_refusal_goes_away_on_typing()
+    {
+        SaveKeys();
+        Seed("Charly", "Clics");
+        Catalogs.Tidal = [Tidal("2", "Piano Bar", 1984)];
+        var cut = Editing();
+        Search(cut, "piano bar");
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("dialog li.q-result button")));
+        cut.Find("dialog li.q-result button").Click();
+        Seed("Charly García", "Piano Bar", tidal: "2");
+
+        cut.Find("#q-edit-form").Submit();
+        Assert.NotEmpty(cut.Find("#qe-problem").TextContent.Trim());
+
+        cut.Find("#qe-magazine").Input("Pelo");
+        Assert.Empty(cut.Find("#qe-problem").TextContent.Trim());
+    }
+
+    [Fact]
+    public void An_undo_that_fails_says_so()
+    {
+        var cut = Render<Snackbar>();
+        cut.InvokeAsync(() => Toasts.Show(new Services.Toast("Deleted", "Undo", () => throw new IOException("disk full"))));
+
+        cut.FindAll("button").First(b => b.TextContent.Trim() == "Undo").Click();
+
+        Assert.Equal(Loc.F("error.save", "disk full"), Toasts.Current!.Message);
     }
 
     [Fact]

@@ -280,11 +280,19 @@ else
         });
     }
 
-    private void Edit(BacklogItem item) => Guarded(() =>
+    private void Edit(BacklogItem item)
     {
-        // Read again: another tab or a sync may have changed or deleted it since this page drew it.
-        _editing = Queue.Current(item.Uid);
-    });
+        try
+        {
+            // Read again: another tab or a sync may have changed or deleted it since this page drew it.
+            _editing = Queue.Current(item.Uid);
+            if (_editing == null) Toasts.Show(new Toast(Loc.F("edit.already_gone", item.Album)));
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or Microsoft.Data.Sqlite.SqliteException)
+        {
+            Toasts.Show(new Toast(Loc.F("error.open", ex.Message), Warning: true));
+        }
+    }
 
     private void EditClosed()
     {

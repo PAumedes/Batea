@@ -5,15 +5,15 @@
 @inject Toasts Toasts
 @inject IJSRuntime JS
 
-<dialog id="q-edit" class="q-dialog" aria-labelledby="q-edit-title" @oncancel="Close" @oncancel:preventDefault @onclose="Close">
+<dialog id="q-edit" class="q-dialog" tabindex="-1" aria-labelledby="q-edit-title" @oncancel="Close" @oncancel:preventDefault @onclose="Close">
     <h2 id="q-edit-title">@Loc.T("edit.title")</h2>
 
     <form id="q-edit-form" class="q-form" novalidate @onsubmit="Save" @onsubmit:preventDefault>
-        <div class="q-field"><label for="qe-artist">@Loc.T("web.add.artist")</label><input id="qe-artist" class="q-input" maxlength="500" autocomplete="off" @bind="_artist" @bind:event="oninput" /></div>
-        <div class="q-field"><label for="qe-album">@Loc.T("web.add.album")</label><input id="qe-album" class="q-input" maxlength="500" autocomplete="off" aria-required="true" @bind="_album" @bind:event="oninput" /></div>
+        <div class="q-field"><label for="qe-artist">@Loc.T("web.add.artist")</label><input id="qe-artist" class="q-input" maxlength="500" autocomplete="off" @bind="_artist" @bind:event="oninput" @bind:after="Typed" /></div>
+        <div class="q-field"><label for="qe-album">@Loc.T("web.add.album")</label><input id="qe-album" class="q-input" maxlength="500" autocomplete="off" aria-required="true" @bind="_album" @bind:event="oninput" @bind:after="Typed" /></div>
         <div class="q-form-pair">
-            <div class="q-field"><label for="qe-year">@Loc.T("web.add.year")</label><input id="qe-year" class="q-input" inputmode="numeric" maxlength="4" autocomplete="off" @bind="_year" @bind:event="oninput" /></div>
-            <div class="q-field"><label for="qe-magazine">@Loc.T("pane.magazine")</label><input id="qe-magazine" class="q-input" maxlength="120" autocomplete="off" @bind="_magazine" @bind:event="oninput" /></div>
+            <div class="q-field"><label for="qe-year">@Loc.T("web.add.year")</label><input id="qe-year" class="q-input" inputmode="numeric" maxlength="4" autocomplete="off" @bind="_year" @bind:event="oninput" @bind:after="TypedYear" @onblur="() => _yearLeft = true" /></div>
+            <div class="q-field"><label for="qe-magazine">@Loc.T("pane.magazine")</label><input id="qe-magazine" class="q-input" maxlength="120" autocomplete="off" @bind="_magazine" @bind:event="oninput" @bind:after="Typed" /></div>
         </div>
     </form>
 
@@ -34,7 +34,8 @@
         </div>
     </form>
 
-    <p class="q-status @(_searchFailed ? "err" : "")" role="status" aria-live="polite">@_status</p>
+    <p class="q-status" role="status" aria-live="polite">@_status</p>
+    <p class="q-status err" role="alert">@_errors</p>
 
     @if (_results.Count > 0)
     {
@@ -48,10 +49,9 @@
         </ul>
     }
 
-    <p class="q-status err" role="alert">@(Edited.Problem ?? _refused)</p>
-
     <div class="q-dialog-actions">
-        <button type="submit" id="qe-save" form="q-edit-form" class="q-btn primary" disabled="@(Edited.Problem != null)">@Loc.T("edit.save")</button>
+        <p id="qe-problem" class="q-status err" role="alert">@(Edited.ProblemToShow(_yearLeft) ?? _refused)</p>
+        <button type="submit" id="qe-save" form="q-edit-form" class="q-btn primary" aria-describedby="qe-problem" disabled="@(Edited.Problem != null)">@Loc.T("edit.save")</button>
         <button type="button" id="qe-cancel" class="q-btn" @onclick="Close">@Loc.T("dialog.cancel")</button>
     </div>
 </dialog>
@@ -62,11 +62,11 @@
     [Parameter] public EventCallback OnClose { get; set; }
 
     private AlbumFields _opened = default!;
-    private string _artist = "", _album = "", _year = "", _magazine = "", _query = "", _status = "";
+    private string _artist = "", _album = "", _year = "", _magazine = "", _query = "", _status = "", _errors = "";
     private AlbumLinks _links;
     private List<AlbumResult> _results = [];
     private string? _refused;
-    private bool _searchFailed, _closed;
+    private bool _yearLeft, _closed;
     private CancellationTokenSource? _cts;
 
     private AlbumFields Edited => new(_artist, _album, _year, _magazine, _links);
@@ -89,7 +89,20 @@
         if (firstRender) await Js("queueify.showDialog", "q-edit");
     }
 
-    private void RemoveLink() => Fill(Edited with { Links = default });
+    private void Typed() => _refused = null;
+
+    private void TypedYear()
+    {
+        _yearLeft = false;
+        Typed();
+    }
+
+    private async Task RemoveLink()
+    {
+        Fill(Edited with { Links = default });
+        // The button is gone; searching again is the likely next step.
+        await Js("queueify.focus", "#qe-find");
+    }
 
     private async Task Find()
     {
@@ -98,7 +111,7 @@
         _cts?.Cancel();
         var cts = _cts = new CancellationTokenSource();
         _results = [];
-        _searchFailed = false;
+        _errors = "";
         _status = Loc.T("search.searching");
         StateHasChanged();
 
@@ -106,19 +119,30 @@
 
         _results = outcome.Results.ToList();
         AlbumEdit.Mark(_results, Queue.All, Item.Uid);
-        _searchFailed = outcome.Errors.Count > 0;
-        var said = outcome.NeedsKeys && !outcome.FromLink ? Loc.T("search.no_service") : AlbumEdit.Status(_results, outcome.FromLink);
-        _status = string.Join("\n", outcome.Errors.Prepend(said).Where(line => line.Length > 0));
+        _errors = string.Join("\n", outcome.Errors);
+        _status = outcome.NeedsKeys && !outcome.FromLink ? Loc.T("search.no_service") : AlbumEdit.Status(_results, outcome.FromLink);
+        if (AlbumEdit.Linked(_results) is { } pasted) Choose(pasted);
+    }
+
+    private void Choose(AlbumResult result)
+    {
+        if (!result.CanAdd)
+        {
+            _status = Loc.F("search.already_saved", result.Title, result.QueueState!);
+            return;
+        }
+        Fill(Edited.Choosing(result));
+        _status = Loc.F("edit.filled", result.Title);
     }
 
     private async Task Use(AlbumResult result)
     {
-        Fill(Edited.Choosing(result));
+        Choose(result);
         _results = [];
-        _searchFailed = false;
-        _status = Loc.F("edit.filled", result.Title);
-        // Back to the top: the filled fields are there to check, and Enter saves them.
-        await Js("queueify.focus", "#qe-artist");
+        _errors = "";
+        // Back to the top: the filled fields are there to check, and Enter saves them. Nothing is selected,
+        // so that a stray key doesn't wipe the new name.
+        await Js("queueify.focusOnly", "#qe-artist");
     }
 
     private async Task Save()
@@ -129,7 +153,7 @@
         try { (result, undo) = Queue.Edit(Item.Uid, _opened, Edited); }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or Microsoft.Data.Sqlite.SqliteException)
         {
-            _refused = Loc.T("web.error.save");
+            _refused = Loc.F("error.save", ex.Message);
             return;
         }
 

@@ -73,11 +73,16 @@
       if (el) el.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     },
     focus: function (selector) { return focusFirst(selector); },
+    focusOnly: function (selector) { const el = document.querySelector(selector); if (el) el.focus(); },
     showDialog: function (id) {
       const el = document.getElementById(id);
       if (!el || el.open) return;
       document.querySelectorAll('details.q-menu[open]').forEach(function (d) { d.removeAttribute('open'); });
+      // On touch screens the dialog takes the focus: a focused field would open the keyboard over it.
+      const touch = matchMedia('(pointer: coarse)').matches;
+      el.toggleAttribute('autofocus', touch);
       el.showModal();
+      if (touch) el.focus();
     },
     theme: function () { return document.documentElement.dataset.qTheme || 'system'; },
     get: function (key) { try { return localStorage.getItem(key); } catch (_) { return null; } },
