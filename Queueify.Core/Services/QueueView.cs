@@ -39,8 +39,21 @@ public static class QueueView
     /// What is searched or saved of typed text that is no link. The boxes hold more, so that a long shared
     /// message keeps its whole link: a Tidal id cut short is another album's.
     /// </summary>
-    public static string Clip(string typed) => typed.Length <= SearchedLength ? typed
-        : typed[..(char.IsHighSurrogate(typed[SearchedLength - 1]) ? SearchedLength - 1 : SearchedLength)];
+    public static string Clip(string typed) => Clip(typed, SearchedLength);
+
+    private static string Clip(string s, int length) => s.Length <= length ? s
+        : s[..(length > 0 && char.IsHighSurrogate(s[length - 1]) ? length - 1 : length)];
+
+    /// <summary>
+    /// A paste into a one-line box, which by itself keeps only the first line: the lines are joined with
+    /// spaces and put over the selection, as much as fits. Returns the box's new text and caret.
+    /// </summary>
+    public static (string Text, int Caret) Paste(string text, int start, int length, string clipboard, int maxLength)
+    {
+        var rest = text.Remove(start, length);
+        var inserted = Clip(clipboard.ReplaceLineEndings(" "), Math.Max(maxLength - rest.Length, 0));
+        return (rest.Insert(start, inserted), start + inserted.Length);
+    }
 
     /// <summary>
     /// What "Add without a link" saves from the typed line: "Artist - Album 1999" is split, anything

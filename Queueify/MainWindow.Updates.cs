@@ -252,9 +252,9 @@ public sealed partial class MainWindow
         return false;
     }
 
-    private static void Announce(UIElement element, string text) =>
+    private static void Announce(UIElement element, string text, string activity = "QueueifyUpdate") =>
         (FrameworkElementAutomationPeer.FromElement(element) ?? FrameworkElementAutomationPeer.CreatePeerForElement(element))
-            ?.RaiseNotificationEvent(AutomationNotificationKind.Other, AutomationNotificationProcessing.ImportantMostRecent, text, "QueueifyUpdate");
+            ?.RaiseNotificationEvent(AutomationNotificationKind.Other, AutomationNotificationProcessing.ImportantMostRecent, text, activity);
     private static void OpenInBrowser(Uri page) =>
         System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(page.AbsoluteUri) { UseShellExecute = true });
 

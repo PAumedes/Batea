@@ -111,6 +111,16 @@ public class QueueViewTests
     public void ParseTyped_KeepsNoMoreThanIsSearched() =>
         Assert.Equal(new string('a', 500), QueueView.ParseTyped(new string('a', 2000))!.Album);
 
+    [Theory]
+    [InlineData("", 0, 0, "Mirá\r\nhttps://x", 100, "Mirá https://x", 14)]
+    [InlineData("", 0, 0, "a\nb\rc", 100, "a b c", 5)]
+    [InlineData("one three", 4, 0, "two ", 100, "one two three", 8)]
+    [InlineData("one XXX three", 4, 3, "two", 100, "one two three", 7)]
+    [InlineData("abef", 2, 0, "cdcd", 6, "abcdef", 4)]     // only what fits, and what followed stays
+    [InlineData("ab", 2, 0, "c🎵", 4, "abc", 3)]           // never half a character
+    public void Paste_PutsSharedLinesOnOneLine(string box, int start, int length, string clip, int max, string text, int caret) =>
+        Assert.Equal((text, caret), QueueView.Paste(box, start, length, clip, max));
+
     [Fact]
     public void Clip_DoesNotCutACharacterInHalf()
     {

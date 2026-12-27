@@ -385,13 +385,15 @@
 
                         <TextBox x:Name="SearchBox" Grid.Row="2" Header="{l:Tr Key=pane.search}" MaxLength="2000"
                                  PlaceholderText="{l:Tr Key=pane.search.placeholder}"
-                                 TextChanged="OnSearchTextChanged" PreviewKeyDown="OnSearchKeyDown" />
+                                 TextChanged="OnSearchTextChanged" PreviewKeyDown="OnSearchKeyDown" Paste="OnSearchPaste" />
 
                         <!-- Collapsed while it has nothing to say, so the two fields sit together. -->
                         <StackPanel x:Name="SearchStatusPanel" Grid.Row="3" Spacing="4" Visibility="Collapsed">
                             <ProgressBar x:Name="SearchProgress" IsIndeterminate="True" Visibility="Collapsed" />
                             <TextBlock x:Name="SearchStatus" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap"
                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <TextBlock x:Name="SearchErrors" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap"
+                                       Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
                             <HyperlinkButton x:Name="AddWithoutLink" Visibility="Collapsed" Click="OnAddWithoutLink" Padding="0,2" />
                         </StackPanel>
 

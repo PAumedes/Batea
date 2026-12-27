@@ -106,6 +106,7 @@ public sealed partial class MainWindow : Window
         FillHelp();
         // The line under the search box shows only while it has something to say.
         SearchStatus.RegisterPropertyChangedCallback(TextBlock.TextProperty, (_, _) => UpdateSearchStatusPanel());
+        SearchErrors.RegisterPropertyChangedCallback(TextBlock.TextProperty, (_, _) => UpdateSearchStatusPanel());
         SearchProgress.RegisterPropertyChangedCallback(UIElement.VisibilityProperty, (_, _) => UpdateSearchStatusPanel());
         AddWithoutLink.RegisterPropertyChangedCallback(UIElement.VisibilityProperty, (_, _) => UpdateSearchStatusPanel());
         // The bar keeps its height from state to state while open; a new window size starts it over.
@@ -140,9 +141,14 @@ public sealed partial class MainWindow : Window
 
     // ───────────────────────── Window & layout ─────────────────────────
 
-    private void UpdateSearchStatusPanel() =>
-        SearchStatusPanel.Visibility = SearchStatus.Text.Length > 0 || SearchProgress.Visibility == Visibility.Visible
-            || AddWithoutLink.Visibility == Visibility.Visible ? Visibility.Visible : Visibility.Collapsed;
+    private void UpdateSearchStatusPanel()
+    {
+        SearchStatus.Visibility = SearchStatus.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        SearchErrors.Visibility = SearchErrors.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        SearchStatusPanel.Visibility = SearchStatus.Text.Length > 0 || SearchErrors.Text.Length > 0
+            || SearchProgress.Visibility == Visibility.Visible || AddWithoutLink.Visibility == Visibility.Visible
+            ? Visibility.Visible : Visibility.Collapsed;
+    }
 
     private void RestoreWindow()
     {
@@ -292,6 +298,25 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    /// <summary>A one-line box keeps only the first line of a paste, and a shared message has its link further down.</summary>
+    private async void OnSearchPaste(object sender, TextControlPasteEventArgs e)
+    {
+        try
+        {
+            var content = Clipboard.GetContent();
+            if (!content.Contains(StandardDataFormats.Text)) return;
+            e.Handled = true;   // before the await, or the box pastes too
+            var (start, length) = (SearchBox.SelectionStart, SearchBox.SelectionLength);
+            var (text, caret) = QueueView.Paste(SearchBox.Text, start, length, await content.GetTextAsync(), SearchBox.MaxLength);
+            SearchBox.Text = text;
+            SearchBox.SelectionStart = caret;
+        }
+        catch (Exception ex)
+        {
+            SearchErrors.Text = Loc.F("search.unexpected", ex.Message);
+        }
+    }
+
     private void MoveSelection(int delta)
     {
         if (ResultsList.Items.Count == 0) return;
@@ -324,6 +349,7 @@ public sealed partial class MainWindow : Window
         _resultsQuery = null;
         SearchProgress.Visibility = Visibility.Visible;
         SearchStatus.Text = Loc.T("search.searching");
+        SearchErrors.Text = "";
         AddWithoutLink.Visibility = Visibility.Collapsed;
 
         if (await CatalogSearch.RunAsync(_catalogs, _settings, raw, cts.Token) is not { } outcome) return;
@@ -336,7 +362,9 @@ public sealed partial class MainWindow : Window
         ShowResults(results);
 
         ResultsList.SelectedIndex = confident ? 0 : -1;
-        SearchStatus.Text = string.Join("\n", errors.Prepend(CatalogSearch.Status(results, confident, fromLink)).Where(line => line.Length > 0));
+        SearchStatus.Text = CatalogSearch.Status(results, confident, fromLink);
+        SearchErrors.Text = string.Join("\n", errors);
+        if (errors.Count > 0) Announce(SearchErrors, SearchErrors.Text, "QueueifySearch");
 
         if (!confident && !fromLink) ShowAddWithoutLink(raw);
     }
@@ -347,6 +375,7 @@ public sealed partial class MainWindow : Window
         bool any = results.Count > 0;
         ResultsList.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
         SearchTips.Visibility = any || SearchBox.Text.Trim().Length > 0 ? Visibility.Collapsed : Visibility.Visible;
+        SearchErrors.Text = "";
         if (!any)
         {
             SearchStatus.Text = "";
