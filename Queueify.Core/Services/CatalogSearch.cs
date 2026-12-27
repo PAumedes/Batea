@@ -49,7 +49,8 @@ public static class CatalogSearch
 
         CatalogSearchResult NoAlbum(string why) => new([], [why], false, FromLink: true);
 
-        if (link != null)
+        if (link == null) raw = QueueView.Clip(raw);
+        else
         {
             if (link.Kind == LinkKind.Short) return NoAlbum(Loc.T("link.short"));
             if (link.Kind == LinkKind.NotAnAlbum) return NoAlbum(Loc.T("link.not_album"));

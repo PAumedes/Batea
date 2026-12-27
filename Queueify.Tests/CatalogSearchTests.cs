@@ -317,6 +317,26 @@ public class CatalogSearchTests
     }
 
     [Fact]
+    public async Task Text_that_is_no_link_is_searched_up_to_500_characters()
+    {
+        var catalog = new Fake(MusicService.Spotify);
+
+        await Run(new string('a', 2000), catalog);
+
+        Assert.Equal([new string('a', 500)], catalog.Asked);
+    }
+
+    [Fact]
+    public async Task A_link_far_into_a_long_message_keeps_its_whole_id()
+    {
+        var tidal = Knowing(MusicService.Tidal, null);
+
+        await Paste(new string('a', 1900) + " https://tidal.com/album/77646169", tidal);
+
+        Assert.Equal(["77646169"], tidal.AskedIds);
+    }
+
+    [Fact]
     public void The_line_under_the_search_box_follows_what_was_found()
     {
         var row = Matcher.Combine([Match(MusicService.Spotify, "a", "Signos")], "signos");

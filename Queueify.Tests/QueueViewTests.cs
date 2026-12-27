@@ -108,6 +108,17 @@ public class QueueViewTests
     public void ParseTyped_ALinkIsNeverSavedAsText(string typed) => Assert.Null(QueueView.ParseTyped(typed));
 
     [Fact]
+    public void ParseTyped_KeepsNoMoreThanIsSearched() =>
+        Assert.Equal(new string('a', 500), QueueView.ParseTyped(new string('a', 2000))!.Album);
+
+    [Fact]
+    public void Clip_DoesNotCutACharacterInHalf()
+    {
+        Assert.Equal("short", QueueView.Clip("short"));
+        Assert.Equal(new string('a', 499), QueueView.Clip(new string('a', 499) + "🎵 and more"));
+    }
+
+    [Fact]
     public void FindSaved_RecognisesAnAlbumByLinkOrByName()
     {
         var saved = new BacklogItem { Artist = "Soda Stereo", Album = "Signos", SpotifyId = "sp1" };

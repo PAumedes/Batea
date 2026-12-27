@@ -355,7 +355,7 @@ public sealed partial class MainWindow : Window
 
     private void ShowAddWithoutLink(string raw)
     {
-        AddWithoutLink.Content = Loc.F("search.add_without_link", raw);
+        AddWithoutLink.Content = Loc.F("search.add_without_link", QueueView.Clip(raw));
         AddWithoutLink.Visibility = Visibility.Visible;
     }
 

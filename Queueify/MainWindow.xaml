@@ -383,7 +383,7 @@
                             </InfoBar.ActionButton>
                         </InfoBar>
 
-                        <TextBox x:Name="SearchBox" Grid.Row="2" Header="{l:Tr Key=pane.search}" MaxLength="500"
+                        <TextBox x:Name="SearchBox" Grid.Row="2" Header="{l:Tr Key=pane.search}" MaxLength="2000"
                                  PlaceholderText="{l:Tr Key=pane.search.placeholder}"
                                  TextChanged="OnSearchTextChanged" PreviewKeyDown="OnSearchKeyDown" />
 

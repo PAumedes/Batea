@@ -32,7 +32,7 @@
         <label for="q-search">@Loc.T("pane.search")</label>
         <div class="q-searchbox">
             <Ico Name="search" />
-            <input id="q-search" class="q-input big" type="search" data-q-search maxlength="500" autocomplete="off" autocapitalize="words" enterkeyhint="search"
+            <input id="q-search" class="q-input big" type="search" data-q-search maxlength="2000" autocomplete="off" autocapitalize="words" enterkeyhint="search"
                    placeholder="@Loc.T("pane.search.placeholder")" value="@_query" @oninput="OnInput" @onkeydown="OnKey" />
         </div>
     </div>
@@ -82,7 +82,7 @@
 
     @if (_offerNoLink && _query.Trim().Length > 0)
     {
-        <button type="button" class="q-btn wide" @onclick="AddWithoutLink">@Loc.F("search.add_without_link", _query.Trim())</button>
+        <button type="button" class="q-btn wide" @onclick="AddWithoutLink">@Loc.F("search.add_without_link", QueueView.Clip(_query.Trim()))</button>
     }
 
     <details class="q-quick" open="@_needsKeys">
@@ -119,7 +119,7 @@
         _needsKeys = !Queue.Settings.AnyCatalogConfigured;
         if (Prefill is { Length: > 0 } q && q.Trim().Length > 0)
         {
-            _query = q.Trim().Length > 500 ? q.Trim()[..500] : q.Trim();
+            _query = q.Trim().Length > 2000 ? q.Trim()[..2000] : q.Trim();
             _prefillPending = true;   // searched once the page is live: OnInitializedAsync also runs while the server draws the page
         }
     }

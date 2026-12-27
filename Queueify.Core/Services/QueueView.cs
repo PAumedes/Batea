@@ -33,6 +33,15 @@ public static class QueueView
         static DateTime Added(BacklogItem i) => LocalDates.Utc(i.AddedAt);
     }
 
+    private const int SearchedLength = 500;
+
+    /// <summary>
+    /// What is searched or saved of typed text that is no link. The boxes hold more, so that a long shared
+    /// message keeps its whole link: a Tidal id cut short is another album's.
+    /// </summary>
+    public static string Clip(string typed) => typed.Length <= SearchedLength ? typed
+        : typed[..(char.IsHighSurrogate(typed[SearchedLength - 1]) ? SearchedLength - 1 : SearchedLength)];
+
     /// <summary>
     /// What "Add without a link" saves from the typed line: "Artist - Album 1999" is split, anything
     /// else is kept whole as the album. Null when nothing was typed, or a link: that is not a name.
@@ -40,7 +49,7 @@ public static class QueueView
     public static TypedAlbum? ParseTyped(string typed)
     {
         if (AlbumLink.Parse(typed) != null) return null;
-        var (text, year) = Matcher.ExtractYear(typed.Trim());
+        var (text, year) = Matcher.ExtractYear(Clip(typed.Trim()));
         if (text.Length == 0) return null;
         var parts = text.Split([" - ", " – ", " — "], 2, StringSplitOptions.TrimEntries);
         return parts.Length == 2 ? new(parts[0], parts[1], year) : new("", text, year);
