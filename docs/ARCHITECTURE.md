@@ -44,11 +44,11 @@ flowchart LR
 
 | Service | Responsibility |
 | --- | --- |
-| `BacklogStore` | SQLite queue. Rows carry a stable `uid`, `updated_at` (always UTC), `dirty` and soft `deleted`, for sync. Schema work and the switch to WAL run once per database file and process; a sync page is applied in one transaction (`ApplyRemoteBatch`) and `MergeBackup` takes the write lock first. |
+| `BacklogStore` | SQLite queue. Rows carry a stable `uid`, `updated_at` (always UTC), `dirty` and soft `deleted`, for sync. Schema work and the switch to WAL run once per database file and process; a sync page is applied in one transaction (`ApplyRemoteBatch`) and `MergeBackup` takes the write lock first. `Modify` reads one album, checks it and writes it in one transaction, and writes nothing when its change returns false. |
 | `AlbumYear` | The one rule for which release years are believed (1000-3000), used by the PC app, the sync client and the web server. |
 | `Matcher` | Splits a typed line into text and year, merges Spotify and Tidal results, scores them. |
 | `AlbumLink` | Finds a Spotify or Tidal album link in pasted text; only the ID is used, with the official API; the pasted address is never opened. |
-| `AlbumEdit` | Save and Undo for an edited album, the same in both apps. Save re-reads the stored album, writes only the fields the user changed, and moves the cover and both service IDs together; it writes nothing when nothing changed, and refuses a link another album already has. Undo takes back only what is still what Save wrote, and never puts back a link another album has since taken. |
+| `AlbumEdit` | Save and Undo, the same in both apps. Each reads, checks and writes in one `BacklogStore.Modify` transaction. A changed link writes artist, album, year, cover and both IDs as one record, or none of it; other fields change one by one. Save refuses a link another album has. Undo never overwrites newer data and never takes another album's link. |
 | `ICatalog`, `Catalogs`, `CatalogSearch` | One catalog per service, listed in one place, with a lookup by ID for a pasted link; the search flow both apps run: every configured catalog at once, errors as readable messages, the year retry. |
 | `SpotifyCatalog`, `TidalCatalog` | Album search with the Client Credentials flow; tokens cached per ID and secret. |
 | `CloudSync` | Firestore REST: uploads dirty rows, downloads rows newer than the last server time, shared settings. |
