@@ -96,11 +96,48 @@ docker run -d --name batea --restart unless-stopped -p 127.0.0.1:8080:8080 -v ba
 The image runs as a non-root user, keeps everything in the `/data` volume, includes tesseract with Spanish and
 English, and has a `HEALTHCHECK` on `/healthz`. Put a reverse proxy (Caddy, nginx, Traefik) in front for TLS
 and set `KnownProxies` to the address the proxy connects from (check the container network; `172.17.0.1` is the
-usual bridge gateway when the proxy runs on the host). Back up with
-`docker run --rm -v batea-data:/data -v "$PWD":/b busybox tar czf /b/batea.tgz /data`
-after stopping the container. On a server upgraded from Queueify, write your old volume name (`queueify-data` in
-the earlier guide) instead of `batea-data`. (The Dockerfile has not been built in the repository's CI; build it
-once before relying on it.)
+usual bridge gateway when the proxy runs on the host). The Dockerfile has not been built in the repository's CI;
+build it once before relying on it.
+
+**Volume name.** The commands below use the container `batea` and the volume `batea-data`. Use your own names. This
+command shows the volume of your container (on a server upgraded from Queueify it is usually `queueify-data`):
+
+```sh
+docker inspect -f '{{range .Mounts}}{{.Name}}{{end}}' batea
+```
+
+**Back up.** Run these in the folder where you want the archive. They work in Linux shells and in PowerShell.
+
+```sh
+docker stop batea
+docker run --rm -v batea-data:/data -v "${PWD}:/b" busybox sh -c 'test -d /data/keys && tar czf /b/batea.tgz /data && echo Backup complete || echo Backup failed'
+docker start batea
+```
+
+**Restore** `batea.tgz`. It must be in the current folder. A restore deletes all the data in the volume.
+
+1. Stop the container: `docker stop batea` (on a new server, skip this step and step 2)
+
+2. Save the current data as `before-restore.tgz`:
+
+   ```sh
+   docker run --rm -v batea-data:/data -v "${PWD}:/b" busybox sh -c 'test -d /data/keys && tar czf /b/before-restore.tgz /data && echo Backup complete || echo Backup failed'
+   ```
+
+   If you see `Backup failed` and the server has data, do not continue.
+
+3. Restore. If the archive is damaged or is not a server backup, nothing is deleted:
+
+   ```sh
+   docker run --rm -v batea-data:/data -v "${PWD}:/b" busybox sh -c 'tar tzf /b/batea.tgz >/tmp/list && grep -q ^data/keys/ /tmp/list && find /data -mindepth 1 -maxdepth 1 -exec rm -rf {} + && tar xzf /b/batea.tgz -C / && echo Restore complete'
+   ```
+
+4. Only if you see `Restore complete`, start the container: `docker start batea` (on a new server, use the
+   `docker run` command above). If you do not, leave it stopped, fix the problem (for example, a full disk) and do
+   step 3 again.
+
+Without Docker: stop the service, rename the current data folder (keep it until the server works), put the saved
+folder in its place, make sure the service user owns it, and start the service.
 
 Always build with `--pull`, also when you rebuild: otherwise Docker can reuse a cached .NET base image that lacks
 security fixes. To update, run these, then your own `docker run` command again, with the same `-v`. On a server
