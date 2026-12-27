@@ -68,7 +68,7 @@ public sealed class AlbumSearch(ICatalogs catalogs)
 
     public async Task<SearchOutcome?> RunAsync(string raw, string userId, AppSettings settings, CancellationToken ct)
     {
-        if (!settings.SpotifyConfigured && !settings.TidalConfigured)
+        if (!settings.AnyCatalogConfigured)
             return new SearchOutcome([], [], false, NeedsKeys: true);
         if (!Allowed(userId))
             return new SearchOutcome([], [Loc.T("web.add.throttled")], false, Throttled: true);

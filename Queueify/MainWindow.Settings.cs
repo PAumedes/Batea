@@ -28,7 +28,7 @@ public sealed partial class MainWindow
     // ───────────────────────── Settings ─────────────────────────
 
     private void UpdateSetupInfo() =>
-        SetupInfo.IsOpen = !_settings.SpotifyConfigured && !_settings.TidalConfigured;
+        SetupInfo.IsOpen = !_settings.AnyCatalogConfigured;
 
     private void ApplyPreferredService() =>
         BacklogItem.Preferred = Enum.TryParse<MusicService>(_settings.PreferredService, out var s) ? s : MusicService.Tidal;

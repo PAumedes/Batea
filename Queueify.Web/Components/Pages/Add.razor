@@ -116,7 +116,7 @@
     {
         await Queue.LoadAsync();
         _magazine = Queue.Settings.LastSource;
-        _needsKeys = !Queue.Settings.SpotifyConfigured && !Queue.Settings.TidalConfigured;
+        _needsKeys = !Queue.Settings.AnyCatalogConfigured;
         if (Prefill is { Length: > 0 } q && q.Trim().Length > 0)
         {
             _query = q.Trim().Length > 200 ? q.Trim()[..200] : q.Trim();

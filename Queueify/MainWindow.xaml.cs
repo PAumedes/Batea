@@ -309,7 +309,7 @@ public sealed partial class MainWindow : Window
         if (raw.Length == 0) return;
         if (raw == _resultsQuery && SearchProgress.Visibility != Visibility.Visible) return;
 
-        if (!_settings.SpotifyConfigured && !_settings.TidalConfigured)
+        if (!_settings.AnyCatalogConfigured)
         {
             _resultsQuery = raw;
             ShowResults([]);
