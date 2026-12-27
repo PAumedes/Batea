@@ -217,6 +217,32 @@ Invoke (Wait-Find 'Undo' 'Button')
 Check ((Find 'To listen*' 'ListItem').Current.Name -like '*1*' -and (Find 'Listened*' 'ListItem').Current.Name -eq 'Listened') `
     "undo moves it back: $((Find 'To listen*' 'ListItem').Current.Name) / $((Find 'Listened*' 'ListItem').Current.Name)"
 
+# ── Edit a saved album (no keys needed) ──
+function Open-Edit {
+    Invoke (Wait-Find 'More actions' 'Button')
+    Invoke (Wait-Find 'Edit…' 'MenuItem')
+}
+function FieldValue([string]$id) { (FindId $id).GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value }
+Open-Edit
+Check ($null -ne (Wait-Find 'Edit album') -and (FieldValue 'EditYear') -eq '1983') 'Edit opens a dialog with the album'
+SetText (FindId 'EditYear') '1999'
+Invoke (Wait-Find 'Cancel' 'Button')
+Check ($null -eq (Find 'Edit album') -and $null -ne (Wait-Find '1983 *' 'Text')) 'Cancel changes nothing'
+Keys '{F2}'
+Check ($null -ne (Wait-Find 'Edit album')) 'focus is back on the album: F2 edits it'
+SetText (FindId 'EditAlbum') ''
+Start-Sleep 1
+Check (-not (Find 'Save' 'Button').Current.IsEnabled) 'an album without a name cannot be saved'
+Keys '{ESC}'
+Check ($null -eq (Find 'Edit album') -and $null -ne (Wait-Find 'Clics Modernos' 'Text')) 'Esc changes nothing'
+Open-Edit
+SetText (FindId 'EditArtist') 'Charly García'
+SetText (FindId 'EditYear') '1984'
+Invoke (Wait-Find 'Save' 'Button')
+Check ($null -ne (Wait-Find 'Charly García' 'Text') -and $null -ne (Wait-Find '1984 *' 'Text')) 'saved changes show in the queue'
+Invoke (Wait-Find 'Undo' 'Button')
+Check ($null -ne (Wait-Find 'Charly Garcia' 'Text') -and $null -ne (Wait-Find '1983 *' 'Text')) 'undo takes the edit back'
+
 # ── Views and panel ──
 $covers = Find 'Cover view*'
 $covers.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()

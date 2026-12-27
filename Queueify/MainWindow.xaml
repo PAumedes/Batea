@@ -120,6 +120,41 @@
                 </Grid>
             </DataTemplate>
 
+            <!-- The same row in "Find it again" (edit dialog), where the whole row is the choice -->
+            <DataTemplate x:Key="ChoiceTemplate" x:DataType="models:AlbumResult">
+                <Grid Padding="4,8" ColumnSpacing="12" Background="Transparent">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="56" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Border Width="56" Height="56" CornerRadius="6" Background="{ThemeResource ControlAltFillColorSecondaryBrush}">
+                        <Grid>
+                            <FontIcon Glyph="&#xE8D6;" FontSize="22" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                            <Image Source="{x:Bind l:Covers.From(CoverUrl)}" Stretch="UniformToFill" />
+                        </Grid>
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Text="{x:Bind Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{x:Bind Details}" Style="{StaticResource CaptionTextBlockStyle}"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                        <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,3,0,0">
+                            <Border Style="{StaticResource Pill}" Opacity="{x:Bind SpotifyOpacity}">
+                                <TextBlock Text="Spotify" FontSize="11" />
+                            </Border>
+                            <Border Style="{StaticResource Pill}" Opacity="{x:Bind TidalOpacity}">
+                                <TextBlock Text="Tidal" FontSize="11" />
+                            </Border>
+                            <TextBlock Text="{x:Bind ScoreText}" FontSize="11" VerticalAlignment="Center"
+                                       Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                        </StackPanel>
+                    </StackPanel>
+                    <TextBlock Grid.Column="2" Text="{x:Bind QueueState}" Visibility="{x:Bind HasQueueState}"
+                               VerticalAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </Grid>
+            </DataTemplate>
+
             <!-- Queue, list view -->
             <DataTemplate x:Key="ItemRowTemplate" x:DataType="models:BacklogItem">
                 <Grid Padding="4,8" ColumnSpacing="14" Background="Transparent" Tag="{x:Bind}" DoubleTapped="OnItemDoubleTapped">
@@ -569,9 +604,9 @@
                             Background="{ThemeResource LayerFillColorDefaultBrush}"
                             BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
                         <Grid>
-                            <ListView x:Name="QueueList" ItemTemplate="{StaticResource ItemRowTemplate}" SelectionMode="Single" Padding="8" />
+                            <ListView x:Name="QueueList" ItemTemplate="{StaticResource ItemRowTemplate}" SelectionMode="Single" Padding="8" KeyDown="OnQueueKeyDown" />
                             <GridView x:Name="QueueGrid" ItemTemplate="{StaticResource ItemTileTemplate}" SelectionMode="Single"
-                                      Padding="16,12" Visibility="Collapsed" />
+                                      Padding="16,12" Visibility="Collapsed" KeyDown="OnQueueKeyDown" />
                             <StackPanel x:Name="EmptyState" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12" MaxWidth="380">
                                 <FontIcon x:Name="EmptyIcon" Glyph="&#xE8D6;" FontSize="44" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
                                 <TextBlock x:Name="EmptyTitle" Style="{StaticResource SubtitleTextBlockStyle}" TextAlignment="Center" />
