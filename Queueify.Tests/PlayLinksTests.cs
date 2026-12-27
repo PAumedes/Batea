@@ -39,6 +39,14 @@ public class PlayLinksTests
         Assert.Null(new BacklogItem().IdFor(MusicService.Tidal));
     }
 
+    [Fact]
+    public void AServiceWithoutItsOwnCase_IsAnError_NotTidal()
+    {
+        var unknown = (MusicService)99;
+        Assert.Throws<ArgumentOutOfRangeException>(() => new BacklogItem { TidalId = "td" }.IdFor(unknown));
+        Assert.Throws<ArgumentOutOfRangeException>(() => PlayLinks.For(unknown, "td"));
+    }
+
     [Theory]
     [InlineData(MusicService.Tidal, "sp", null, MusicService.Spotify)]
     [InlineData(MusicService.Spotify, null, "td", MusicService.Tidal)]
