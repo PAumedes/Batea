@@ -117,7 +117,7 @@ public static partial class Loc
         ["edit.linked_both"] = "Enlazado a Spotify y Tidal",
         ["edit.remove_link"] = "Quitar enlaces y tapa",
         ["edit.find"] = "Buscarlo de nuevo",
-        ["edit.find.placeholder"] = "Artista y álbum, o un enlace de Spotify o Tidal",
+        ["edit.find.placeholder"] = "Artista y álbum, o un enlace",
         ["edit.search"] = "Buscar",
         ["edit.pick"] = "Elegí el álbum correcto: reemplaza artista, álbum, año, tapa y enlaces.",
         ["edit.use"] = "Usar",

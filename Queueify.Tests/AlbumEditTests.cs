@@ -156,7 +156,7 @@ public sealed class AlbumEditTests : IDisposable
         var filled = AlbumFields.Of(item).Choosing(Found("Piano Bar", "Charly García", 1984, spotify: "s2"));
 
         // Both ids come from the row: the service it isn't on loses the wrong match's id.
-        Assert.Equal(new AlbumFields("Charly García", "Piano Bar", "1984", "Pelo", new AlbumLinks("https://c/s2.jpg", "s2", null)), filled);
+        Assert.Equal(new AlbumFields("Charly García", "Piano Bar", "1984", "Pelo", new AlbumLinks("https://c/s2.jpg", "s2", null)) { Chosen = true }, filled);
     }
 
     [Fact]
@@ -266,8 +266,9 @@ public sealed class AlbumEditTests : IDisposable
         var match = new AlbumMatch { Service = MusicService.Tidal, Id = "2", Title = "Piano Bar", Artists = ["Charly"] };
         var pasted = new AlbumResult(match, "piano bar", "charly") { Pasted = match };
 
-        Assert.Same(pasted, AlbumEdit.Linked([pasted, other]));
-        Assert.Null(AlbumEdit.Linked([other]));
+        var fields = new AlbumFields("", "", "", "", default);
+        Assert.Same(pasted, AlbumEdit.Linked([pasted, other], fields, fields));
+        Assert.Null(AlbumEdit.Linked([other], fields, fields));
     }
 
     [Fact]
@@ -434,5 +435,74 @@ public sealed class AlbumEditTests : IDisposable
         AlbumEdit.Undo(_store, saved);
 
         Assert.Empty(_store.LoadAll());
+    }
+
+    [Fact]
+    public void Save_AChosenResult_WritesTheWholeRecord_EvenWithTheLinkShownAtOpen()
+    {
+        var item = Saved(tidal: "1");
+        var opened = AlbumFields.Of(item);
+        var synced = Now(item);
+        (synced.Album, synced.TidalId) = ("Piano Bar", "9");
+        _store.Update(synced);
+        var chosen = opened.Choosing(Found("Clics Modernos", "Charly Garcia", 1983, tidal: "1")) with { Links = opened.Links };
+
+        Assert.Equal(EditOutcome.Saved, AlbumEdit.Save(_store, item.Uid, opened, chosen).Outcome);
+
+        Assert.Equal(("Clics Modernos", "1"), (Now(item).Album, Now(item).TidalId));
+    }
+
+    [Fact]
+    public void Save_RemovingTheLink_KeepsASyncedRename()
+    {
+        var item = Saved(tidal: "1");
+        var opened = AlbumFields.Of(item);
+        var synced = Now(item);
+        (synced.Artist, synced.Album, synced.Year) = ("Charly García", "Piano Bar", 1984);
+        _store.Update(synced);
+
+        AlbumEdit.Save(_store, item.Uid, opened, opened with { Links = default });
+
+        var now = Now(item);
+        Assert.Equal(("Charly García", "Piano Bar", 1984), (now.Artist, now.Album, now.Year));
+        Assert.Equal((null, null), (now.TidalId, now.CoverUrl));
+    }
+
+    [Fact]
+    public void Undo_PutsTheRecordBack_WhenTheTwinWasThereBefore()
+    {
+        Saved(tidal: "7");
+        var item = Saved(tidal: "1");
+        var opened = AlbumFields.Of(item);
+        var saved = AlbumEdit.Save(_store, item.Uid, opened, opened.Choosing(Found("Piano Bar", "Charly", 1984, tidal: "2")));
+
+        Assert.Null(AlbumEdit.Undo(_store, saved));
+
+        Assert.Equal(("Clics Modernos", "1"), (Now(item).Album, Now(item).TidalId));
+    }
+
+    [Fact]
+    public void Undo_SaysWhyItCouldNot()
+    {
+        var item = Saved(tidal: "1");
+        var opened = AlbumFields.Of(item);
+        var saved = AlbumEdit.Save(_store, item.Uid, opened, opened.Choosing(Found("Piano Bar", "Charly", 1984, tidal: "2")));
+        var other = Saved(tidal: "1");
+
+        Assert.Equal(Loc.F("search.already_saved", other.Album, QueueView.StateOf(other)!), AlbumEdit.Undo(_store, saved));
+
+        _store.Delete(Now(item));
+        Assert.Equal(Loc.F("edit.already_gone", "Piano Bar"), AlbumEdit.Undo(_store, saved));
+    }
+
+    [Fact]
+    public void ALinksAlbum_IsChosenByItself_OnlyWhileTheFieldsAreAsTheyWereWhenAsked()
+    {
+        var asked = AlbumFields.Of(Saved());
+        var match = new AlbumMatch { Service = MusicService.Tidal, Id = "2", Title = "Piano Bar", Artists = ["Charly"] };
+        var linked = new AlbumResult(match, "piano bar", "charly") { Pasted = match };
+
+        Assert.Same(linked, AlbumEdit.Linked([linked], asked, asked with { }));
+        Assert.Null(AlbumEdit.Linked([linked], asked, asked with { Year = "1990" }));
     }
 }

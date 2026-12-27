@@ -168,7 +168,7 @@ public sealed class AlbumEditorTests : WebComponentTests
     }
 
     [Fact]
-    public void A_pasted_link_fills_the_fields_at_once_and_keeps_the_result_listed()
+    public void A_pasted_link_fills_the_fields_at_once_and_clears_the_list()
     {
         SaveKeys();
         var item = Seed("Charly", "Clics", spotify: "wrong");
@@ -178,7 +178,7 @@ public sealed class AlbumEditorTests : WebComponentTests
         Search(cut, "https://tidal.com/album/123");
 
         cut.WaitForAssertion(() => Assert.Equal("Clics Modernos", Value(cut, "#qe-album")));
-        Assert.Single(cut.FindAll("dialog li.q-result"));
+        Assert.Empty(cut.FindAll("dialog li.q-result"));
         Assert.Contains(Loc.F("edit.filled", "Clics Modernos"), cut.Find("dialog").TextContent);
         Assert.Equal("wrong", Stored(item).SpotifyId);
     }
@@ -240,6 +240,33 @@ public sealed class AlbumEditorTests : WebComponentTests
         cut.FindAll("button").First(b => b.TextContent.Trim() == "Undo").Click();
 
         Assert.Equal(Loc.F("error.save", "disk full"), Toasts.Current!.Message);
+    }
+
+    [Fact]
+    public void Enter_on_an_incomplete_year_says_why()
+    {
+        Seed("Charly", "Clics");
+        var cut = Editing();
+
+        cut.Find("#qe-year").Input("19");
+        cut.Find("#qe-year").KeyDown("Enter");
+
+        Assert.Contains(Loc.F("edit.bad_year", 1000, 3000), cut.Find("#qe-problem").TextContent);
+    }
+
+    [Fact]
+    public void An_undo_that_cannot_restore_says_why()
+    {
+        var item = Seed("Charly", "Clics", 1983);
+        var cut = Editing();
+        cut.Find("#qe-year").Input("1984");
+        cut.Find("#q-edit-form").Submit();
+        var store = Stores.QueueOf("alice");
+        store.Delete(store.FindByUid(item.Uid)!);
+
+        cut.InvokeAsync(Toasts.Current!.Action!);
+
+        Assert.Equal(Loc.F("edit.already_gone", "Clics"), Toasts.Current!.Message);
     }
 
     [Fact]

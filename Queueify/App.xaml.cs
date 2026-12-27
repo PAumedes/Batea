@@ -45,7 +45,7 @@ public partial class App : Application
         }
     }
 
-    private static void LogCrash(Exception? ex)
+    internal static void LogCrash(Exception? ex)
     {
         try
         {

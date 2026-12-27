@@ -180,14 +180,15 @@ public sealed class UserQueue(UserStores stores, IUserContext user)
     }
 
     /// <summary>Saves the edit dialog's changes (<see cref="AlbumEdit.Save"/>), with the way to take them back.</summary>
-    public (AlbumEditResult Result, Action Undo) Edit(string uid, AlbumFields opened, AlbumFields edited)
+    public (AlbumEditResult Result, Func<string?> Undo) Edit(string uid, AlbumFields opened, AlbumFields edited)
     {
         var result = AlbumEdit.Save(Store, uid, opened, edited);
         Show(uid, Store.FindByUid(uid));
         return (result, () =>
         {
-            AlbumEdit.Undo(Store, result);
+            var why = AlbumEdit.Undo(Store, result);
             Show(uid, Store.FindByUid(uid));
+            return why;
         });
     }
 

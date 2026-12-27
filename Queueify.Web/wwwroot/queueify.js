@@ -73,7 +73,19 @@
       if (el) el.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     },
     focus: function (selector) { return focusFirst(selector); },
-    focusOnly: function (selector) { const el = document.querySelector(selector); if (el) el.focus(); },
+    // In a dialog on a touch screen a focused field raises the keyboard over the message: the dialog takes
+    // the focus there, and the message is what gets scrolled to.
+    focusOnly: function (selector, message) {
+      if (matchMedia('(pointer: coarse)').matches) window.queueify.reveal(message);
+      else { const el = document.querySelector(selector); if (el) el.focus(); }
+    },
+    reveal: function (selector) {
+      const el = document.querySelector(selector);
+      if (!el) return;
+      const dialog = el.closest('dialog');
+      if (dialog && matchMedia('(pointer: coarse)').matches) dialog.focus();
+      el.scrollIntoView({ block: 'nearest' });
+    },
     showDialog: function (id) {
       const el = document.getElementById(id);
       if (!el || el.open) return;

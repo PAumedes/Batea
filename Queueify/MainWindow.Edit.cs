@@ -123,7 +123,8 @@ public sealed partial class MainWindow
         };
 
         var links = default(AlbumLinks);
-        AlbumFields Read() => new(artist.Text, album.Text, year.Text, magazine.Text, links);
+        bool chosen = false;
+        AlbumFields Read() => new(artist.Text, album.Text, year.Text, magazine.Text, links) { Chosen = chosen };
 
         void Refuse(string? why)
         {
@@ -145,6 +146,7 @@ public sealed partial class MainWindow
         void Fill(AlbumFields fields)
         {
             (artist.Text, album.Text, year.Text, magazine.Text, links) = fields;
+            chosen = fields.Chosen;
             ShowLinks();
             Validate();
         }
@@ -170,9 +172,18 @@ public sealed partial class MainWindow
             yearLeft = true;
             Validate();
         };
+        // Handled by nobody here: with a good year Enter still saves.
+        year.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key != VirtualKey.Enter) return;
+            yearLeft = true;
+            Validate();
+        };
         unlink.Click += (_, _) =>
         {
             links = default;
+            // Without a link the fields are no result's record any more.
+            chosen = false;
             ShowLinks();
             Say(links.Label);
             find.Focus(FocusState.Programmatic);
@@ -209,13 +220,20 @@ public sealed partial class MainWindow
             }
             progress.Visibility = Visibility.Visible;
             Say(Loc.T("search.searching"));
+            var asked = Read();
             try
             {
                 if (await CatalogSearch.RunAsync(_catalogs, _settings, raw, mine.Token) is not { } outcome || mine.IsCancellationRequested) return;
                 AlbumEdit.Mark(outcome.Results, _store.LoadAll(), uid);
                 choices.ItemsSource = Items(outcome.Results);
-                if (AlbumEdit.Linked(outcome.Results) is { } pasted) Choose(pasted);
-                else Say(AlbumEdit.Status(outcome.Results, outcome.FromLink));
+                var pasted = AlbumEdit.Linked(outcome.Results, asked, Read());
+                if (pasted == null) Say(AlbumEdit.Status(outcome.Results, outcome.FromLink));
+                else if (Choose(pasted))
+                {
+                    choices.ItemsSource = null;
+                    // Once the list is gone and the panel has its new height.
+                    DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => status.StartBringIntoView());
+                }
                 errors.Message = string.Join("\n", outcome.Errors);
                 errors.IsOpen = outcome.Errors.Count > 0;
                 if (errors.IsOpen) Announce(errors, errors.Message, "QueueifyEdit");
@@ -285,8 +303,9 @@ public sealed partial class MainWindow
             ReloadQueue();
             ShowToast(Loc.F("edit.saved", now.Album), undo: () =>
             {
-                AlbumEdit.Undo(_store, done);
+                var why = AlbumEdit.Undo(_store, done);
                 ReloadQueue();
+                if (why != null) ShowToast(why, severity: InfoBarSeverity.Informational);
             });
         }
         else if (saved?.Outcome == EditOutcome.Deleted)

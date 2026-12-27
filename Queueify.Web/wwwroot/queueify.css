@@ -305,6 +305,7 @@ html body a.q-navitem.active { color: var(--q-violet-text); }
   width: min(560px, calc(100% - 24px)); max-height: calc(100dvh - 24px); padding: 20px;
   background: var(--q-paper); color: var(--q-ink);
   border: 1px solid var(--q-hair); border-radius: var(--q-radius); box-shadow: var(--q-shadow);
+  scroll-padding-bottom: 96px;   /* a focused button is never under the footer */
 }
 .q-dialog[open] { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: start; }
 .q-dialog::backdrop { background: rgb(0 0 0 / .45); }

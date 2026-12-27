@@ -751,7 +751,12 @@ public sealed partial class MainWindow : Window
                 Toast.IsOpen = false;
                 // Most actions are an Undo that writes to disk: a failure is shown, not left to crash the app.
                 try { undo(); }
-                catch (Exception ex) { ShowToast(Loc.F("error.save", ex.Message), severity: InfoBarSeverity.Warning); }
+                catch (Exception ex)
+                {
+                    // A disk or database that says no is expected; anything else is a bug worth a trace.
+                    if (ex is not (IOException or Microsoft.Data.Sqlite.SqliteException)) App.LogCrash(ex);
+                    ShowToast(Loc.F("error.save", ex.Message), severity: InfoBarSeverity.Warning);
+                }
             };
             Toast.ActionButton = button;
         }
