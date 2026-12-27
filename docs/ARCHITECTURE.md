@@ -32,7 +32,7 @@ flowchart LR
 
 | Project | What |
 | --- | --- |
-| `Queueify\` | The window (`MainWindow`, split by area into `MainWindow.Photo/Sync/Updates/Settings.cs` partial classes): navigation, pages (To listen, Listened, Magazine photo, Help, Settings), dialogs, quick tour, theme, assets. `Tr.cs` is the `{l:Tr Key=…}` markup extension. |
+| `Queueify\` | The window (`MainWindow`, split by area into `MainWindow.Edit/Photo/Sync/Updates/Settings.cs` partial classes): navigation, pages (To listen, Listened, Magazine photo, Help, Settings), dialogs, quick tour, theme, assets. `Tr.cs` is the `{l:Tr Key=…}` markup extension. |
 | `Queueify.Core\` | Everything that isn't UI. No WinUI references, so it's tested directly. |
 | `Queueify.Launcher\` | The download's starter: `Bundle` (append, read and unpack the app, with `X86Filter` and the LZMA SDK in `Lzma\`) and `Program` (unpack, start the app with `QUEUEIFY_EXE`, remove older versions), with `LoadingScreen` (plain Win32) covering the wait. No WinUI. |
 | `Queueify.Tests\` | xUnit v3 tests for Core and the starter's `Bundle` and `X86Filter`, on Microsoft Testing Platform. |
@@ -48,6 +48,7 @@ flowchart LR
 | `AlbumYear` | The one rule for which release years are believed (1000-3000), used by the PC app, the sync client and the web server. |
 | `Matcher` | Splits a typed line into text and year, merges Spotify and Tidal results, scores them. |
 | `AlbumLink` | Finds a Spotify or Tidal album link in pasted text; only the ID is used, with the official API; the pasted address is never opened. |
+| `AlbumEdit` | Save and Undo for an edited album, the same in both apps. Save re-reads the stored album, writes only the fields the user changed, and moves the cover and both service IDs together; it writes nothing when nothing changed, and refuses a link another album already has. Undo takes back only what is still what Save wrote, and never puts back a link another album has since taken. |
 | `ICatalog`, `Catalogs`, `CatalogSearch` | One catalog per service, listed in one place, with a lookup by ID for a pasted link; the search flow both apps run: every configured catalog at once, errors as readable messages, the year retry. |
 | `SpotifyCatalog`, `TidalCatalog` | Album search with the Client Credentials flow; tokens cached per ID and secret. |
 | `CloudSync` | Firestore REST: uploads dirty rows, downloads rows newer than the last server time, shared settings. |
@@ -68,12 +69,12 @@ referencing `Queueify.Core` for matching, catalogs, `BacklogStore`, `QueueText` 
 | Part | Responsibility |
 | --- | --- |
 | `Services/QueueifyUi` | `AddQueueifyUi()` and `MapQueueifyUi()`: the only lines `Program.cs` needs. Registers the services, the 20 s catalog `HttpClient`, the per-request language and the `/prefs` form endpoint. |
-| `Services/UserQueue` | The signed-in user's queue for one circuit: every change is written at once to that user's `queueify.db` (`UserStores`), undo re-reads the stored album, `Changed` redraws the nav badges. A change updates only that album in memory (`LoadAsync` is the full refresh) and keeps a normalised search key per album, so filtering a queue of tens of thousands does not normalise every album per keystroke; the queue pages debounce the filter and draw 100 albums at a time. |
+| `Services/UserQueue` | The signed-in user's queue for one circuit: every change is written at once to that user's `queueify.db` (`UserStores`), undo re-reads the stored album, `Edit` runs `AlbumEdit` and returns its undo, `Changed` redraws the nav badges. A change updates only that album in memory (`LoadAsync` is the full refresh) and keeps a normalised search key per album, so filtering a queue of tens of thousands does not normalise every album per keystroke; the queue pages debounce the filter and draw 100 albums at a time. |
 | `Services/AlbumSearch`, `HttpCatalogs` | `CatalogSearch` with the user's own keys, throttled per user; one set of catalog objects per user so tokens are reused but never shared. |
 | `Services/Prefs` | Language (cookie, then `Accept-Language`), theme, same-site return paths, where a phone lands after sign-in. Dates show in the browser's time zone: `queueify.js` sends it in the `qtz` cookie, the server checks it and falls back to its own zone, and the first page of a new visit can show the server's zone until the next request. Without a browser zone, `/connect` shows token times in UTC, marked `UTC`. Stored, synced and exported times do not change. |
 | `LocCircuitHandler` | `Loc` keeps its language per async flow; each call into a circuit runs with the circuit's language, so two users never swap languages. |
 | `Components/Layout` | `NavMenu` is one list of every page drawn as the left rail and the phone tab bar; its *Language and theme* button holds both preference forms; `MainLayout` is the shell, or a bare centred card when signed out. |
-| `Components/Shared`, `Pages` | `QueueBrowser` (To listen and Listened), `Add`, `Cover`, `Stars`, `Snackbar`. Decisions live in Core: `QueueView` (filter, order, the "Artist - Album" split, already-saved check) and `PlayLinks` (`spotify:` / `tidal:` with an https fallback; the desktop `ExternalLinks` uses it, and `MainWindow` can call `QueueView` instead of its own copy of the filter and order). |
+| `Components/Shared`, `Pages` | `QueueBrowser` (To listen and Listened), `AlbumEditor` (the Edit dialog), `ResultRow` (one search result, shared by Add and the editor), `Add`, `Cover`, `Stars`, `Snackbar`. Decisions live in Core: `QueueView` (filter, order, the "Artist - Album" split, already-saved check) and `PlayLinks` (`spotify:` / `tidal:` with an https fallback; the desktop `ExternalLinks` uses it, and `MainWindow` can call `QueueView` instead of its own copy of the filter and order). |
 | `Components/Account` | The ASP.NET Core Identity pages, restyled; registration follows `RegistrationGate`. A forgotten password is reset by the `reset-password` command, not a page ([HOSTING.md](HOSTING.md#forgotten-password)). |
 
 Sign-in is required for every page except the account pages; the user id (never anything the browser sends)

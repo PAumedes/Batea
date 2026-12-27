@@ -15,6 +15,7 @@ Batea was called Queueify until version 1.5.3.
 
 - One search box for **Tidal and Spotify** at once; the best match is highlighted, Enter adds it
 - Or paste a Spotify or Tidal album link into the search box to find that exact album
+- Edit a saved album, or **find it again** when the match was wrong
 - **Magazine photos**: drop a photo of the page and click the artist and the album instead of typing
   (Windows' built-in text recognition, offline and free)
 - A queue and a Listened list with ratings, filters, order, cover view and "Surprise me"

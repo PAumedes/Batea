@@ -83,6 +83,8 @@ Desktop, 760 px and wider (the same destinations as the WinUI `NavigationView`, 
 - Round badges are the number of albums waiting and listened; they update when an album moves.
 - "Mark as listened" shows a note at the bottom with Undo and five stars, so rating takes one tap and
   can be skipped. Delete also offers Undo. Nothing asks "are you sure".
+- Edit opens a modal native `<dialog>` (Esc and the focus trap come from the browser), with the fields in the
+  same order as the desktop dialog and search results as `ResultRow`s, as on Add. Nothing is stored before Save.
 - Play opens the installed app (`spotify:` / `tidal:`) and falls back to the web player after a second.
 - Theme (system, light, dark) and language (English, Rioplatense Spanish) are cookies set by a plain form
   POST to `/prefs`, so they apply to the first paint and work without scripts. The language otherwise
